@@ -20,7 +20,7 @@ The menus show the common commands. Help > Keyboard Shortcuts lists the rest, su
 | Ctrl+Y | Redo |
 | Ctrl+mouse wheel | Zoom |
 
-Format > Word Wrap is off at first. Papyre remembers your choice in the registry, under `HKEY_CURRENT_USER\Software\Papyre`.
+Papyre reopens with the window size, position and maximized state it had when you last closed it. It also remembers Format > Word Wrap, which is off at first and applies to every file. Both are kept in the registry, under `HKEY_CURRENT_USER\Software\Papyre`.
 
 You can also drop a file onto `Papyre.exe`. Files are read and written as UTF-8. Don't save over UTF-16 or old ANSI files with it.
 
@@ -39,6 +39,16 @@ Then, in PowerShell, from this folder:
 ```
 
 It prints each command before running it and leaves the program in `build\Papyre.exe`.
+
+### Windows Defender
+
+Windows Defender may hold a freshly built `Papyre.exe` and send it for a cloud check before letting it run. Papyre doesn't change any Defender settings. If it happens to you, one option is an exclusion for the `build` folder, in a PowerShell window run as administrator, from this folder:
+
+```powershell
+Add-MpPreference -ExclusionPath "$PWD\build"
+```
+
+Defender then stops scanning everything in that folder, so whether to do it is your decision. `Remove-MpPreference` with the same path undoes it.
 
 ### By hand
 

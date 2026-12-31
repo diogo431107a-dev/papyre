@@ -4,9 +4,12 @@
 #define UNICODE
 #define _UNICODE
 #endif
+#define NOMINMAX
 #include <windows.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <algorithm>
+#include <cstring>
 #include <cwchar>
 #include "Scintilla.h"
 #include "app.h"
@@ -92,9 +95,66 @@ static bool mayDiscard() {
 // Settings live in the registry: read once at launch, written only on change
 static const wchar_t *const REG_KEY = L"Software\\" NAME;
 
-static bool readWrap() {
-    DWORD v = 0, n = sizeof v;
-    return RegGetValueW(HKEY_CURRENT_USER, REG_KEY, L"WordWrap", RRF_RT_REG_DWORD, 0, &v, &n) == ERROR_SUCCESS && v;
+struct Geometry { RECT rc; DWORD maximized; };   // rc is the unmaximized window, in screen coordinates
+static Geometry geometry;                        // as stored in the registry
+static bool haveGeometry;
+static DWORD wrapAtStart;
+
+static void loadSettings() {
+    HKEY k;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, REG_KEY, 0, KEY_QUERY_VALUE, &k) != ERROR_SUCCESS) return;
+    DWORD type, n = sizeof wrapAtStart;
+    if (RegQueryValueExW(k, L"WordWrap", 0, &type, (BYTE *)&wrapAtStart, &n) != ERROR_SUCCESS ||
+        type != REG_DWORD || n != sizeof wrapAtStart) wrapAtStart = 0;
+    n = sizeof geometry;
+    haveGeometry = RegQueryValueExW(k, L"Window", 0, &type, (BYTE *)&geometry, &n) == ERROR_SUCCESS &&
+                   type == REG_BINARY && n == sizeof geometry;
+    RegCloseKey(k);
+}
+
+static void saveGeometry() {
+    Geometry g = {};
+    WINDOWPLACEMENT p = {};
+    p.length = sizeof p;
+    if (!GetWindowPlacement(hMain, &p)) return;
+    g.maximized = p.showCmd == SW_SHOWMAXIMIZED ||
+                  (p.showCmd == SW_SHOWMINIMIZED && (p.flags & WPF_RESTORETOMAXIMIZED));
+    if (p.showCmd == SW_SHOWNORMAL) {
+        GetWindowRect(hMain, &g.rc);   // also right for a window snapped to a screen edge
+    } else {
+        // This one is relative to the work area, so add any taskbar at the top or left
+        g.rc = p.rcNormalPosition;
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof mi;
+        if (GetMonitorInfoW(MonitorFromRect(&g.rc, MONITOR_DEFAULTTONEAREST), &mi))
+            OffsetRect(&g.rc, mi.rcWork.left - mi.rcMonitor.left, mi.rcWork.top - mi.rcMonitor.top);
+    }
+    if (haveGeometry && !memcmp(&g, &geometry, sizeof g)) return;
+    if (RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Window", REG_BINARY, &g, sizeof g) == ERROR_SUCCESS) {
+        geometry = g;
+        haveGeometry = true;
+    }
+}
+
+// Where to open: the saved place, or the nearest visible one if its title bar would be off every monitor
+static bool startRect(RECT *r) {
+    if (!haveGeometry) return false;
+    *r = geometry.rc;
+    LONG w = r->right - r->left, h = r->bottom - r->top;
+    if (w < 100 || h < 50 || w > 32767 || h > 32767) return false;
+    RECT title = { r->left + 40, r->top + 5, r->right - 40, r->top + 25 };
+    if (MonitorFromRect(&title, MONITOR_DEFAULTTONULL)) return true;
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof mi;
+    if (!GetMonitorInfoW(MonitorFromRect(r, MONITOR_DEFAULTTONEAREST), &mi)) return false;
+    const RECT &a = mi.rcWork;
+    w = std::min(w, a.right - a.left);
+    h = std::min(h, a.bottom - a.top);
+    r->left = std::max(a.left, std::min(r->left, a.right - w));
+    r->top = std::max(a.top, std::min(r->top, a.bottom - h));
+    r->right = r->left + w;
+    r->bottom = r->top + h;
+    return true;
 }
 
 static void toggleWrap() {
@@ -186,8 +246,9 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (c == SCN_SAVEPOINTREACHED || c == SCN_SAVEPOINTLEFT) setTitle();
         return 0;
     }
-    case WM_CLOSE: if (mayDiscard()) DestroyWindow(h); return 0;
+    case WM_CLOSE: if (mayDiscard()) { saveGeometry(); DestroyWindow(h); } return 0;
     case WM_QUERYENDSESSION: return mayDiscard();
+    case WM_ENDSESSION: if (w) saveGeometry(); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, m, w, l);
@@ -204,9 +265,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     wc.lpszMenuName = MAKEINTRESOURCEW(ID_APP);
     wc.lpszClassName = NAME;
     RegisterClassW(&wc);
-    hMain = CreateWindowW(NAME, NAME, WS_OVERLAPPEDWINDOW,
-                          CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0, inst, 0);
-    RECT r;
+    loadSettings();
+    RECT r = { CW_USEDEFAULT, CW_USEDEFAULT, 0, 0 };
+    bool placed = startRect(&r);
+    hMain = CreateWindowW(NAME, NAME, WS_OVERLAPPEDWINDOW, r.left, r.top,
+                          placed ? r.right - r.left : CW_USEDEFAULT, placed ? r.bottom - r.top : CW_USEDEFAULT,
+                          0, 0, inst, 0);
+    // A shortcut set to run minimized or maximized still wins
+    if (placed && geometry.maximized && (show == SW_SHOWNORMAL || show == SW_SHOWDEFAULT)) show = SW_SHOWMAXIMIZED;
     GetClientRect(hMain, &r);
     hSci = CreateWindowW(L"Scintilla", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL,
                          0, 0, r.right, r.bottom, hMain, 0, inst, 0);
@@ -218,7 +284,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     sci(SCI_SETMARGINWIDTHN, 1, 0);
     sci(SCI_SETSCROLLWIDTH, 1);
     sci(SCI_SETSCROLLWIDTHTRACKING, 1);
-    if (readWrap()) sci(SCI_SETWRAPMODE, SC_WRAP_WORD);
+    if (wrapAtStart) sci(SCI_SETWRAPMODE, SC_WRAP_WORD);
     ShowWindow(hMain, show);
     UpdateWindow(hMain);
     SetFocus(hSci);
