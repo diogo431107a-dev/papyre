@@ -201,6 +201,9 @@ static void showKeys() {
         L"Ctrl+U\t\tlowercase\n"
         L"Alt+drag\t\tSelect a rectangle\n\n"
         L"Zoom\n"
+        L"Ctrl+=\t\tZoom in\n"
+        L"Ctrl+-\t\tZoom out\n"
+        L"Ctrl+0\t\tReset zoom\n"
         L"Ctrl+wheel\tZoom in or out",
         L"Keyboard Shortcuts", MB_OK);
 }
@@ -279,6 +282,12 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
+// Does this key type that character on the current keyboard layout?
+static bool types(wchar_t c, WPARAM key, bool shift) {
+    SHORT k = VkKeyScanW(c);
+    return k != -1 && LOBYTE(k) == key && HIBYTE(k) == (shift ? 1 : 0);
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     SetProcessDPIAware();
     Scintilla_RegisterClasses(inst);
@@ -328,7 +337,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             if (msg.wParam == 'S') { command(shift ? CMD_SAVEAS : CMD_SAVE); continue; }
             if (msg.wParam == 'O') { command(CMD_OPEN); continue; }
             if (msg.wParam == 'N') { command(CMD_NEW); continue; }
+            if (msg.wParam == VK_OEM_PLUS || types(L'=', msg.wParam, shift)) { command(CMD_ZOOMIN); continue; }
+            if (types(L'-', msg.wParam, shift)) { command(CMD_ZOOMOUT); continue; }
+            if (msg.wParam == '0' && !shift) { command(CMD_ZOOMRESET); continue; }
         }
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F1) { command(CMD_KEYS); continue; }
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F12) { command(CMD_ABOUT); continue; }
         // Stop Scintilla inserting control characters for unused Ctrl combos
         if (msg.message == WM_CHAR && msg.wParam < 32 && msg.wParam != 8 && msg.wParam != 9 && msg.wParam != 13 && msg.wParam != 27) continue;
         TranslateMessage(&msg);

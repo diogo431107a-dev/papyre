@@ -18,7 +18,14 @@ The menus show the common commands. Help > Keyboard Shortcuts lists the rest, su
 | Ctrl+Shift+S | Save as |
 | Ctrl+Z | Undo, without limit |
 | Ctrl+Y | Redo |
+| Ctrl+= | Zoom in |
+| Ctrl+- | Zoom out |
+| Ctrl+0 | Reset zoom |
 | Ctrl+mouse wheel | Zoom |
+| F1 | Keyboard shortcuts |
+| F12 | About |
+
+No shortcut needs a numeric keypad.
 
 Papyre reopens with the window size, position and maximized state it had when you last closed it. If another Papyre window is already there, the new one opens shifted from it. It also remembers Format > Word Wrap, which is off at first and applies to every file. Both are kept in the registry, under `HKEY_CURRENT_USER\Software\Papyre`.
 

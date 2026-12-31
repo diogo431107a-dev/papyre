@@ -30,14 +30,14 @@ BEGIN
     END
     POPUP "&View"
     BEGIN
-        MENUITEM "Zoom &In\tCtrl+Num +", CMD_ZOOMIN
-        MENUITEM "Zoom &Out\tCtrl+Num -", CMD_ZOOMOUT
-        MENUITEM "&Reset Zoom\tCtrl+Num /", CMD_ZOOMRESET
+        MENUITEM "Zoom &In\tCtrl+=", CMD_ZOOMIN
+        MENUITEM "Zoom &Out\tCtrl+-", CMD_ZOOMOUT
+        MENUITEM "&Reset Zoom\tCtrl+0", CMD_ZOOMRESET
     END
     POPUP "&Help"
     BEGIN
-        MENUITEM "&Keyboard Shortcuts", CMD_KEYS
-        MENUITEM "&About", CMD_ABOUT
+        MENUITEM "&Keyboard Shortcuts\tF1", CMD_KEYS
+        MENUITEM "&About\tF12", CMD_ABOUT
     END
 END
 
