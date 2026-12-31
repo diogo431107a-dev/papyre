@@ -1,0 +1,31 @@
+// Shared by main.cpp and res\app.rc. build.ps1 also reads APP_NAME from here.
+#pragma once
+
+#define APP_NAME "Papyre"
+#define APP_EXE  "Papyre.exe"
+#define APP_VERSION "0.1.0"
+#define APP_COPYRIGHT "Copyright (c) 2026 Diro. All rights reserved."
+
+#define ID_APP         1
+
+#define CMD_NEW        100
+#define CMD_OPEN       101
+#define CMD_SAVE       102
+#define CMD_SAVEAS     103
+#define CMD_EXIT       104
+
+#define CMD_UNDO       200
+#define CMD_REDO       201
+#define CMD_CUT        202
+#define CMD_COPY       203
+#define CMD_PASTE      204
+#define CMD_SELECTALL  205
+
+#define CMD_ZOOMIN     300
+#define CMD_ZOOMOUT    301
+#define CMD_ZOOMRESET  302
+
+#define CMD_WRAP       400
+
+#define CMD_KEYS       500
+#define CMD_ABOUT      501

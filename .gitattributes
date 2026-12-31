@@ -1,0 +1,7 @@
+* text=auto
+
+# Third-party source: keep byte for byte
+scintilla/** -text
+
+*.ico binary
+*.png binary

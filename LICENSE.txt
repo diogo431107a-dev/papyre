@@ -1,0 +1,8 @@
+Copyright (c) 2026 Diro. All rights reserved.
+
+This notice covers Papyre's own source code, icon and documentation.
+No permission is granted to use, copy, modify or distribute them without
+the prior written consent of the copyright holder.
+
+It does not cover the scintilla folder, which is the work of Neil Hodgson
+and keeps its own license. See THIRD-PARTY-NOTICES.txt.

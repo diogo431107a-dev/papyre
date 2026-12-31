@@ -1,0 +1,96 @@
+<img src="res/app.png" width="96" alt="">
+
+# Papyre
+
+PAPYRE's A Plain, Yet Rapid Editor: a text editor for Windows, built to launch and save faster than classic Notepad. It is an early version: that speed goal has not been measured yet.
+
+It is a single `.exe` written in C++ with the plain Win32 API and the [Scintilla](https://www.scintilla.org) edit control.
+
+## Keys
+
+The menus show the common commands. Help > Keyboard Shortcuts lists the rest, such as duplicating or swapping lines.
+
+| Key | Action |
+| --- | --- |
+| Ctrl+N | New |
+| Ctrl+O | Open |
+| Ctrl+S | Save |
+| Ctrl+Shift+S | Save as |
+| Ctrl+Z | Undo, without limit |
+| Ctrl+Y | Redo |
+| Ctrl+mouse wheel | Zoom |
+
+Format > Word Wrap is off at first. Papyre remembers your choice in the registry, under `HKEY_CURRENT_USER\Software\Papyre`.
+
+You can also drop a file onto `Papyre.exe`. Files are read and written as UTF-8. Don't save over UTF-16 or old ANSI files with it.
+
+## Build
+
+You need the Visual Studio Build Tools with the C++ workload:
+
+```powershell
+winget install -e --id Microsoft.VisualStudio.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Then, in PowerShell, from this folder:
+
+```powershell
+.\build.ps1
+```
+
+It prints each command before running it and leaves the program in `build\Papyre.exe`.
+
+### By hand
+
+These are the commands `build.ps1` runs, in order, all in the same PowerShell window.
+
+**1. Load the MSVC environment.** It lasts until you close the window.
+
+```powershell
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+& "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+```
+
+**2. Compile Scintilla into a static library.** This is only needed once, or after changing Scintilla.
+
+```powershell
+New-Item -ItemType Directory -Force build, scintilla\bin
+cd scintilla\win32
+nmake /nologo -f scintilla.mak ..\bin\libscintilla.lib
+cd ..\..
+```
+
+**3. Compile the icon, menu and version info.**
+
+```powershell
+rc /nologo /fo build\app.res res\app.rc
+```
+
+**4. Compile and link Papyre.**
+
+```powershell
+cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\main.cpp build\app.res scintilla\bin\libscintilla.lib /Fo:build\main.obj /Fe:build\Papyre.exe /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib advapi32.lib
+```
+
+| Flag | What it does |
+| --- | --- |
+| `/O2` | Optimizes for speed |
+| `/GL`, `/LTCG` | Optimizes across all source files, Scintilla included |
+| `/MT` | Builds the C++ runtime in, so there is no extra DLL to load |
+| `/OPT:REF`, `/OPT:ICF` | Drops unused and duplicate code |
+| `/SUBSYSTEM:WINDOWS` | Makes a window program, with no console |
+
+## Folders
+
+| Path | Contents |
+| --- | --- |
+| `src` | Papyre's source. The name is set in `app.h` |
+| `res` | Icon, menu and version info |
+| `scintilla` | Scintilla 5.4.1 source, unmodified apart from line endings, with only the files the build needs |
+| `build` | Build output, not committed |
+
+## License
+
+Copyright (c) 2026 Diro. All rights reserved. See [LICENSE.txt](LICENSE.txt).
+
+Scintilla is by Neil Hodgson and has its own license, in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Include that file whenever you give someone `Papyre.exe`.

@@ -1,0 +1,68 @@
+#include <winver.h>
+#include "../src/app.h"
+
+ID_APP ICON "app.ico"
+
+ID_APP MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New\tCtrl+N", CMD_NEW
+        MENUITEM "&Open...\tCtrl+O", CMD_OPEN
+        MENUITEM "&Save\tCtrl+S", CMD_SAVE
+        MENUITEM "Save &As...\tCtrl+Shift+S", CMD_SAVEAS
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit\tAlt+F4", CMD_EXIT
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z", CMD_UNDO
+        MENUITEM "&Redo\tCtrl+Y", CMD_REDO
+        MENUITEM SEPARATOR
+        MENUITEM "Cu&t\tCtrl+X", CMD_CUT
+        MENUITEM "&Copy\tCtrl+C", CMD_COPY
+        MENUITEM "&Paste\tCtrl+V", CMD_PASTE
+        MENUITEM "Select &All\tCtrl+A", CMD_SELECTALL
+    END
+    POPUP "F&ormat"
+    BEGIN
+        MENUITEM "&Word Wrap", CMD_WRAP
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "Zoom &In\tCtrl+Num +", CMD_ZOOMIN
+        MENUITEM "Zoom &Out\tCtrl+Num -", CMD_ZOOMOUT
+        MENUITEM "&Reset Zoom\tCtrl+Num /", CMD_ZOOMRESET
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Keyboard Shortcuts", CMD_KEYS
+        MENUITEM "&About", CMD_ABOUT
+    END
+END
+
+ID_APP VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Diro"
+            VALUE "FileDescription", APP_NAME
+            VALUE "FileVersion", APP_VERSION
+            VALUE "InternalName", APP_NAME
+            VALUE "LegalCopyright", APP_COPYRIGHT
+            VALUE "OriginalFilename", APP_EXE
+            VALUE "ProductName", APP_NAME
+            VALUE "ProductVersion", APP_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

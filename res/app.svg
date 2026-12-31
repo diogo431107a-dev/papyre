@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- flames, behind the sheet -->
+  <path d="M46 150C30 112 52 92 58 60C76 74 82 86 84 100C94 74 92 40 124 10C126 44 150 56 156 88C164 78 168 66 168 50C198 78 224 112 208 152Z" fill="#f2542d" stroke="#2b2f3a" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M68 156C60 128 74 116 78 104C88 112 92 120 94 128C104 108 106 82 122 62C126 88 142 98 146 122C156 114 160 106 164 96C182 114 194 132 186 156Z" fill="#ffb627"/>
+  <path d="M98 160C98 140 112 130 120 110C128 128 146 138 146 160Z" fill="#fff0a8"/>
+  <!-- parchment with a charred top edge and a curled foot -->
+  <path d="M50 142L68 130L84 146L102 132L122 150L142 134L160 148L178 130L202 144V214H50Z" fill="#f3dca6" stroke="#2b2f3a" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M50 142L68 130L84 146L102 132L122 150L142 134L160 148L178 130L202 144V156L180 144L160 162L142 148L122 164L102 146L84 160L68 144L50 156Z" fill="#6b3a1e"/>
+  <g stroke="#a9834f" stroke-width="8" stroke-linecap="round">
+    <path d="M82 172H150"/><path d="M82 191H166"/>
+  </g>
+  <path d="M42 208H196C184 216 184 236 196 244H42C22 244 22 208 42 208Z" fill="#dcb873" stroke="#2b2f3a" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M196 208C216 208 216 244 196 244C184 236 184 216 196 208Z" fill="#a9783f" stroke="#2b2f3a" stroke-width="9" stroke-linejoin="round"/>
+</svg>

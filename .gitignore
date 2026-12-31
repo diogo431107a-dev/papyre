@@ -1,0 +1,10 @@
+# Build output
+/build/
+/scintilla/bin/
+*.obj
+*.pdb
+*.res
+
+# Visual Studio and VS Code
+.vs/
+.vscode/
