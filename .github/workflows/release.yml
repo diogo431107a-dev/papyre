@@ -1,37 +1,58 @@
-# Pushing a version tag, such as v0.1.0, builds Papyre with MSVC on Windows,
-# tests it, and publishes the zip as a GitHub release.
+# When APP_VERSION in src/app.h has no release yet, this builds Papyre with
+# MSVC on Windows, tests it, tags the commit and publishes the zip.
+# Change APP_VERSION only when a new release is wanted.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['src/app.h', '.github/workflows/release.yml']
 
 permissions:
   contents: write
 
+concurrency: release
+
 jobs:
-  release:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check that the tag matches APP_VERSION
-        if: github.ref_type == 'tag'
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $version = (Select-String -Path src\app.h -Pattern '^#define APP_VERSION "(.+)"').Matches[0].Groups[1].Value
-          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, but src\app.h says $version" }
+          tag=v$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' src/app.h | tr -d '\r')
+          [ "$tag" != v ] || { echo 'No APP_VERSION in src/app.h'; exit 1; }
+          released=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          if echo "$released" | grep -qxF "$tag"; then
+            echo "$tag is already released, nothing to do"
+          else
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check
+    if: needs.check.outputs.tag
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
       - name: Build
         run: .\build.ps1
       - name: Test
         run: .\release\test.ps1
       - name: Make the zip
         run: .\release\package.ps1
-      - name: Publish
-        if: github.ref_type == 'tag'
+      - name: Tag and publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $zip = Get-Item build\*-windows-x64.zip
-          $title = "Papyre $($env:GITHUB_REF_NAME.TrimStart('v')) for Windows"
-          gh release create $env:GITHUB_REF_NAME $zip.FullName --verify-tag --title $title --notes-file release\NOTES.md
+          $title = "Papyre $($env:TAG.TrimStart('v')) for Windows"
+          gh release create $env:TAG $zip.FullName --target $env:GITHUB_SHA --title $title --notes-file release\NOTES.md
           if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release' }

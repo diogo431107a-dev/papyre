@@ -65,7 +65,7 @@ Defender then stops scanning everything in that folder, so whether to do it is y
 
 ### Releases
 
-Pushing a version tag, such as `v0.1.0`, makes GitHub build, test and publish the release. The steps are in [release.yml](.github/workflows/release.yml).
+When `APP_VERSION` in `src/app.h` changes on the main branch, GitHub builds, tests, tags and publishes that version. The steps are in [release.yml](.github/workflows/release.yml).
 
 ### With GCC
 
