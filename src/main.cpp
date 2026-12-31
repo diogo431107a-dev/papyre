@@ -9,7 +9,6 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <algorithm>
-#include <cstring>
 #include <cwchar>
 #include "Scintilla.h"
 #include "app.h"
@@ -92,12 +91,13 @@ static bool mayDiscard() {
     return r == IDNO || (r == IDYES && save(false));
 }
 
-// Settings live in the registry: read once at launch, written only on change
+// Settings live in the registry: read once at launch, written on close or change
 static const wchar_t *const REG_KEY = L"Software\\" NAME;
 
 struct Geometry { RECT rc; DWORD maximized; };   // rc is the unmaximized window, in screen coordinates
 static Geometry geometry;                        // as stored in the registry
 static bool haveGeometry;
+static RECT cascaded;                            // where this window opened, if shifted from another
 static DWORD wrapAtStart;
 
 static void loadSettings() {
@@ -129,11 +129,12 @@ static void saveGeometry() {
         if (GetMonitorInfoW(MonitorFromRect(&g.rc, MONITOR_DEFAULTTONEAREST), &mi))
             OffsetRect(&g.rc, mi.rcWork.left - mi.rcMonitor.left, mi.rcWork.top - mi.rcMonitor.top);
     }
-    if (haveGeometry && !memcmp(&g, &geometry, sizeof g)) return;
-    if (RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Window", REG_BINARY, &g, sizeof g) == ERROR_SUCCESS) {
-        geometry = g;
-        haveGeometry = true;
+    // Don't let the cascade shift creep into the saved place when the window was never moved
+    if (!IsRectEmpty(&cascaded) && EqualRect(&g.rc, &cascaded)) {
+        if (!g.maximized) return;
+        g.rc = geometry.rc;
     }
+    RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Window", REG_BINARY, &g, sizeof g);
 }
 
 // Where to open: the saved place, or the nearest visible one if its title bar would be off every monitor
@@ -155,6 +156,30 @@ static bool startRect(RECT *r) {
     r->right = r->left + w;
     r->bottom = r->top + h;
     return true;
+}
+
+static bool windowAt(LONG x, LONG y) {
+    for (HWND h = 0; (h = FindWindowExW(0, h, NAME, 0));) {
+        RECT r;
+        if (GetWindowRect(h, &r) && r.left == x && r.top == y) return true;
+    }
+    return false;
+}
+
+// Shift down and right until no other window of ours has the same corner
+static void cascade(RECT *r) {
+    if (!windowAt(r->left, r->top)) return;
+    int step = GetSystemMetrics(SM_CYCAPTION) + GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof mi;
+    bool known = GetMonitorInfoW(MonitorFromRect(r, MONITOR_DEFAULTTONEAREST), &mi);
+    for (int i = 0; i < 100 && windowAt(r->left, r->top); i++) {
+        OffsetRect(r, step, step);
+        // Too close to the edge to grab: start again from the top left
+        if (known && (r->left + 200 > mi.rcWork.right || r->top + 100 > mi.rcWork.bottom))
+            OffsetRect(r, mi.rcWork.left - r->left, mi.rcWork.top - r->top);
+    }
+    cascaded = *r;
 }
 
 static void toggleWrap() {
@@ -268,6 +293,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     loadSettings();
     RECT r = { CW_USEDEFAULT, CW_USEDEFAULT, 0, 0 };
     bool placed = startRect(&r);
+    if (placed) cascade(&r);
     hMain = CreateWindowW(NAME, NAME, WS_OVERLAPPEDWINDOW, r.left, r.top,
                           placed ? r.right - r.left : CW_USEDEFAULT, placed ? r.bottom - r.top : CW_USEDEFAULT,
                           0, 0, inst, 0);
