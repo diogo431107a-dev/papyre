@@ -4,9 +4,7 @@ PAPYRE's A Plain, Yet Rapid Editor
 Run Papyre.exe. There is nothing to install. F1 lists the shortcuts.
 
 This program isn't signed, so Windows may warn you the first time you run
-it. It is built with GCC, optimized for speed, and tested under Wine, not on
-Windows itself. To compile it yourself with MSVC, follow the README at the
-address below.
+it.
 
 Files are read and written as UTF-8. Don't save over UTF-16 or old ANSI
 files with it. Settings are kept in the registry, under
@@ -18,5 +16,4 @@ Source code: https://github.com/diogo431107a-dev/papyre
 Copyright (C) 2026 Diro <diro@gansoazul.com.br>
 Free software under the GNU General Public License, version 3 or later,
 with no warranty. See LICENSE.txt. Papyre includes the Scintilla edit
-control: see THIRD-PARTY-NOTICES.txt. The compiler's own notices are in
-GCC-BUILD-NOTICES.txt.
+control: see THIRD-PARTY-NOTICES.txt.

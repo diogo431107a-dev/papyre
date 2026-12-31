@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the release zip for 64-bit Windows with the MinGW-w64 cross-compiler.
+# Builds a zip for 64-bit Windows with the MinGW-w64 cross-compiler.
 # build.ps1 is the MSVC build.
 set -eu
 cd "$(dirname "$0")"
@@ -23,11 +23,11 @@ $cross-windres res/app.rc -o "$out/obj/app.res.o"
 "$cxx" $flags -municode -mwindows -static -s -Wl,--gc-sections src/main.cpp "$out"/obj/*.o -o "$out/Papyre.exe" \
     -lcomdlg32 -limm32 -lole32 -loleaut32 -luuid -lgdi32 -lshell32 -ladvapi32
 
-rm -rf "$out/$dir" "$out/$dir-windows-x64.zip"
+rm -rf "$out/$dir" "$out/$dir-windows-x64-gcc.zip"
 mkdir "$out/$dir"
 cp "$out/Papyre.exe" "$out/$dir/"
 for f in LICENSE.txt THIRD-PARTY-NOTICES.txt release/README.txt release/GCC-BUILD-NOTICES.txt; do
     sed 's/\r*$/\r/' "$f" > "$out/$dir/$(basename "$f")"
 done
-(cd "$out" && zip -qr "$dir-windows-x64.zip" "$dir")
-echo "Done: $out/$dir-windows-x64.zip"
+(cd "$out" && zip -qr "$dir-windows-x64-gcc.zip" "$dir")
+echo "Done: $out/$dir-windows-x64-gcc.zip"

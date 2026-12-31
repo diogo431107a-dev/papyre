@@ -10,7 +10,7 @@ It is a single `.exe` written in C++ with the plain Win32 API and the [Scintilla
 
 Papyre is for **64-bit Windows** only. Get the zip from the [latest release](https://github.com/diogo431107a-dev/papyre/releases/latest), unzip it and run `Papyre.exe`. There is nothing to install.
 
-The released program is built with GCC, optimized for speed, and tested under Wine, not on Windows itself. The MSVC build is described below. The two haven't been compared for speed yet. The program isn't signed, so Windows may warn you the first time.
+The released program is the optimized MSVC build, compiled and tested on GitHub's Windows machines from the source in this repository. It isn't signed, so Windows may warn you the first time.
 
 ## Keys
 
@@ -63,9 +63,13 @@ Add-MpPreference -ExclusionPath "$PWD\build"
 
 Defender then stops scanning everything in that folder, so whether to do it is your decision. `Remove-MpPreference` with the same path undoes it.
 
+### Releases
+
+Pushing a version tag, such as `v0.1.0`, makes GitHub build, test and publish the release. The steps are in [release.yml](.github/workflows/release.yml).
+
 ### With GCC
 
-`build-gcc.sh` makes the release zip on Linux, with the MinGW-w64 cross-compiler. On Ubuntu or Debian: `sudo apt install g++-mingw-w64-x86-64 zip`.
+`build-gcc.sh` makes a zip for Windows on Linux, with the MinGW-w64 cross-compiler. On Ubuntu or Debian: `sudo apt install g++-mingw-w64-x86-64 zip`.
 
 ### By hand
 
@@ -114,7 +118,7 @@ cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\
 | `src` | Papyre's source. The name is set in `app.h` |
 | `res` | Icon, menu and version info |
 | `scintilla` | Scintilla 5.4.1 source, unmodified apart from line endings, with only the files the build needs |
-| `release` | Extra files for the release zip |
+| `release` | Notes, scripts and extra files for releases |
 | `build` | Build output, not committed |
 
 ## Author

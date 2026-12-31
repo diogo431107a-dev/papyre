@@ -1,0 +1,37 @@
+# Pushing a version tag, such as v0.1.0, builds Papyre with MSVC on Windows,
+# tests it, and publishes the zip as a GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches APP_VERSION
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (Select-String -Path src\app.h -Pattern '^#define APP_VERSION "(.+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, but src\app.h says $version" }
+      - name: Build
+        run: .\build.ps1
+      - name: Test
+        run: .\release\test.ps1
+      - name: Make the zip
+        run: .\release\package.ps1
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-Item build\*-windows-x64.zip
+          $title = "Papyre $($env:GITHUB_REF_NAME.TrimStart('v')) for Windows"
+          gh release create $env:GITHUB_REF_NAME $zip.FullName --verify-tag --title $title --notes-file release\NOTES.md
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release' }
