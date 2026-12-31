@@ -4,9 +4,9 @@ PAPYRE's A Plain, Yet Rapid Editor
 Run Papyre.exe. There is nothing to install. F1 lists the shortcuts.
 
 This program isn't signed, so Windows may warn you the first time you run
-it. This is a plain GCC build, tested under Wine and not on Windows itself.
-For the faster MSVC build, compile it yourself: the steps are in the README
-at the address below.
+it. It is built with GCC, optimized for speed, and tested under Wine, not on
+Windows itself. To compile it yourself with MSVC, follow the README at the
+address below.
 
 Files are read and written as UTF-8. Don't save over UTF-16 or old ANSI
 files with it. Settings are kept in the registry, under

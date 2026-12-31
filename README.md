@@ -10,7 +10,7 @@ It is a single `.exe` written in C++ with the plain Win32 API and the [Scintilla
 
 Papyre is for **64-bit Windows** only. Get the zip from the [latest release](https://github.com/diogo431107a-dev/papyre/releases/latest), unzip it and run `Papyre.exe`. There is nothing to install.
 
-The released program is a plain GCC build, tested under Wine and not on Windows itself. It isn't the MSVC build described below, which is optimized harder and is the one meant for speed. It isn't signed either, so Windows may warn you the first time.
+The released program is built with GCC, optimized for speed, and tested under Wine, not on Windows itself. The MSVC build is described below. The two haven't been compared for speed yet. The program isn't signed, so Windows may warn you the first time.
 
 ## Keys
 

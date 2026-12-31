@@ -1,12 +1,14 @@
 #!/bin/sh
 # Builds the release zip for 64-bit Windows with the MinGW-w64 cross-compiler.
-# Speed matters more in the MSVC build: see build.ps1.
+# build.ps1 is the MSVC build.
 set -eu
 cd "$(dirname "$0")"
 
 version=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' src/app.h)
 cross=x86_64-w64-mingw32
-flags="-std=c++17 -O2 -DNDEBUG -Iscintilla/include -Iscintilla/src"
+# Speed, with whole-program optimization, and unused code dropped at
+# the end. -ffunction-sections is left out: it made the .exe bigger.
+flags="-std=c++17 -O2 -flto=auto -DNDEBUG -Iscintilla/include -Iscintilla/src"
 out=build/gcc
 dir="Papyre-$version"
 mkdir -p "$out/obj"
@@ -18,7 +20,7 @@ command -v "$cxx" >/dev/null || cxx=$cross-g++
 ls scintilla/src/*.cxx scintilla/win32/*.cxx | grep -v ScintillaDLL |
     xargs -P "$(nproc)" -I{} sh -c '"$1" $2 -c "$3" -o "$4/obj/$(basename "$3" .cxx).o"' _ "$cxx" "$flags" {} "$out"
 $cross-windres res/app.rc -o "$out/obj/app.res.o"
-"$cxx" $flags -municode -mwindows -static -s src/main.cpp "$out"/obj/*.o -o "$out/Papyre.exe" \
+"$cxx" $flags -municode -mwindows -static -s -Wl,--gc-sections src/main.cpp "$out"/obj/*.o -o "$out/Papyre.exe" \
     -lcomdlg32 -limm32 -lole32 -loleaut32 -luuid -lgdi32 -lshell32 -ladvapi32
 
 rm -rf "$out/$dir" "$out/$dir-windows-x64.zip"
