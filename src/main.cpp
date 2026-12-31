@@ -1,5 +1,16 @@
 // PAPYRE's A Plain, Yet Rapid Editor, for Windows.
-// Copyright (c) 2026 Diro. All rights reserved. See LICENSE.txt.
+// Copyright (C) 2026 Diro <diro@gansoazul.com.br>
+//
+// This program is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program,
+// in LICENSE.txt. If not, see <https://www.gnu.org/licenses/>.
 #ifndef UNICODE
 #define UNICODE
 #define _UNICODE
@@ -212,7 +223,9 @@ static void showAbout() {
     MessageBoxW(hMain,
         NAME L" " WIDE(APP_VERSION) L"\n"
         L"PAPYRE's A Plain, Yet Rapid Editor\n\n"
-        WIDE(APP_COPYRIGHT) L"\n\n"
+        WIDE(APP_COPYRIGHT) L"\n"
+        L"Free software under the GNU GPL, version 3 or later. No warranty.\n"
+        L"https://github.com/diogo431107a-dev/papyre\n\n"
         L"Uses Scintilla, Copyright 1998-2021 by Neil Hodgson.",
         L"About " NAME, MB_OK);
 }

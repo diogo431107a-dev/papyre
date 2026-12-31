@@ -6,6 +6,12 @@ PAPYRE's A Plain, Yet Rapid Editor: a text editor for Windows, built to launch a
 
 It is a single `.exe` written in C++ with the plain Win32 API and the [Scintilla](https://www.scintilla.org) edit control.
 
+## Download
+
+Papyre is for **64-bit Windows** only. Get the zip from the [latest release](https://github.com/diogo431107a-dev/papyre/releases/latest), unzip it and run `Papyre.exe`. There is nothing to install.
+
+The released program is a plain GCC build, tested under Wine and not on Windows itself. It isn't the MSVC build described below, which is optimized harder and is the one meant for speed. It isn't signed either, so Windows may warn you the first time.
+
 ## Keys
 
 The menus show the common commands. Help > Keyboard Shortcuts lists the rest, such as duplicating or swapping lines.
@@ -57,6 +63,10 @@ Add-MpPreference -ExclusionPath "$PWD\build"
 
 Defender then stops scanning everything in that folder, so whether to do it is your decision. `Remove-MpPreference` with the same path undoes it.
 
+### With GCC
+
+`build-gcc.sh` makes the release zip on Linux, with the MinGW-w64 cross-compiler. On Ubuntu or Debian: `sudo apt install g++-mingw-w64-x86-64 zip`.
+
 ### By hand
 
 These are the commands `build.ps1` runs, in order, all in the same PowerShell window.
@@ -104,10 +114,17 @@ cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\
 | `src` | Papyre's source. The name is set in `app.h` |
 | `res` | Icon, menu and version info |
 | `scintilla` | Scintilla 5.4.1 source, unmodified apart from line endings, with only the files the build needs |
+| `release` | Extra files for the release zip |
 | `build` | Build output, not committed |
+
+## Author
+
+Diro <diro@gansoazul.com.br>
 
 ## License
 
-Copyright (c) 2026 Diro. All rights reserved. See [LICENSE.txt](LICENSE.txt).
+Copyright (C) 2026 Diro <diro@gansoazul.com.br>
 
-Scintilla is by Neil Hodgson and has its own license, in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Include that file whenever you give someone `Papyre.exe`.
+Papyre is free software: you can redistribute it and change it under the terms of the GNU General Public License, version 3 or, at your option, any later version. It comes with no warranty. See [LICENSE.txt](LICENSE.txt).
+
+Scintilla is by Neil Hodgson and has its own permissive license, in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Include that file and `LICENSE.txt` whenever you give someone `Papyre.exe`. A GCC build also needs [GCC-BUILD-NOTICES.txt](release/GCC-BUILD-NOTICES.txt).

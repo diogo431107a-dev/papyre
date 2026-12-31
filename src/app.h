@@ -1,10 +1,13 @@
+// Copyright (C) 2026 Diro <diro@gansoazul.com.br>
+// Part of Papyre, free software under the GNU GPL, version 3 or later.
+
 // Shared by main.cpp and res\app.rc. build.ps1 also reads APP_NAME from here.
 #pragma once
 
 #define APP_NAME "Papyre"
 #define APP_EXE  "Papyre.exe"
 #define APP_VERSION "0.1.0"
-#define APP_COPYRIGHT "Copyright (c) 2026 Diro. All rights reserved."
+#define APP_COPYRIGHT "Copyright (C) 2026 Diro <diro@gansoazul.com.br>"
 
 #define ID_APP         1
 
