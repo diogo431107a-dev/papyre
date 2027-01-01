@@ -4,7 +4,7 @@
 
 PAPYRE's A Plain, Yet Rapid Editor: a text editor for Windows, built to launch and save faster than classic Notepad. It is an early version: that speed goal has not been measured yet.
 
-It is a single `.exe` written in C++ with the plain Win32 API and the [Scintilla](https://www.scintilla.org) edit control.
+It is a single `.exe` written in C++ with the plain Win32 API and the [Scintilla](https://www.scintilla.org) edit control, with Lexilla for syntax highlighting.
 
 ## Download
 
@@ -153,4 +153,4 @@ Copyright (C) 2026 Diro <diro@gansoazul.com.br>
 
 Papyre is free software: you can redistribute it and change it under the terms of the GNU General Public License, version 3 or, at your option, any later version. It comes with no warranty. See [LICENSE.txt](LICENSE.txt).
 
-Scintilla is by Neil Hodgson and has its own permissive license, in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Include that file and `LICENSE.txt` whenever you give someone `Papyre.exe`. A GCC build also needs [GCC-BUILD-NOTICES.txt](release/GCC-BUILD-NOTICES.txt).
+Scintilla and Lexilla are by Neil Hodgson and have their own permissive license, in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Include that file and `LICENSE.txt` whenever you give someone `Papyre.exe`. A GCC build also needs [GCC-BUILD-NOTICES.txt](release/GCC-BUILD-NOTICES.txt).
