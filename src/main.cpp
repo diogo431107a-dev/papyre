@@ -264,7 +264,11 @@ static UINT_PTR CALLBACK fontDialog(HWND h, UINT m, WPARAM, LPARAM) {
         GetWindowRect(c, &r);
         SetWindowPos(c, 0, 0, 0, style.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
     }
-    for (int id : { (int)stc2, (int)cmb2, (int)stc4, (int)cmb5 }) ShowWindow(GetDlgItem(h, id), SW_HIDE);
+    for (int id : { (int)cmb2, (int)cmb5 }) {
+        HWND list = GetDlgItem(h, id);
+        ShowWindow(GetWindow(list, GW_HWNDPREV), SW_HIDE);   // its label
+        ShowWindow(list, SW_HIDE);
+    }
     return 0;
 }
 
