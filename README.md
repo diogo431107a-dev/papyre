@@ -35,6 +35,8 @@ No shortcut needs a numeric keypad.
 
 Papyre reopens with the window size, position and maximized state it had when you last closed it. If another Papyre window is already there, the new one opens shifted from it. It also remembers Format > Word Wrap and Check Spelling, which are off at first and apply to every file. All of this is kept in the registry, under `HKEY_CURRENT_USER\Software\Papyre`.
 
+When you choose Papyre in Windows' "Open with", your files get a plain page as their icon. Papyre sets this as it closes, and never changes which program opens a file.
+
 Format > Font sets the font and its size for every file. Papyre starts with Consolas 11 and remembers what you pick.
 
 Format > Check Spelling underlines misspelled English words with the spell checker built into Windows, so English has to be installed there. It checks the text on screen about half a second after you press Enter or type punctuation. Right-click an underlined word for corrections, or to add it to your Windows dictionary, which other programs use too. While it's off, none of it is loaded.
@@ -99,7 +101,7 @@ nmake /nologo -f scintilla.mak ..\bin\libscintilla.lib
 cd ..\..
 ```
 
-**3. Compile the icon, menu and version info.**
+**3. Compile the icons, menu and version info.**
 
 ```powershell
 rc /nologo /fo build\app.res res\app.rc
@@ -108,7 +110,7 @@ rc /nologo /fo build\app.res res\app.rc
 **4. Compile and link Papyre.**
 
 ```powershell
-cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\main.cpp src\spell.cpp src\recent.cpp build\app.res scintilla\bin\libscintilla.lib /Fo:build\ /Fe:build\Papyre.exe /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib advapi32.lib
+cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\main.cpp src\spell.cpp src\recent.cpp src\fileicon.cpp build\app.res scintilla\bin\libscintilla.lib /Fo:build\ /Fe:build\Papyre.exe /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib advapi32.lib
 ```
 
 | Flag | What it does |
@@ -124,7 +126,7 @@ cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\
 | Path | Contents |
 | --- | --- |
 | `src` | Papyre's source. The name is set in `app.h` |
-| `res` | Icon, menu and version info |
+| `res` | Icons, menu and version info |
 | `scintilla` | Scintilla 5.4.1 source, unmodified apart from line endings, with only the files the build needs |
 | `release` | Notes, scripts and extra files for releases |
 | `build` | Build output, not committed |

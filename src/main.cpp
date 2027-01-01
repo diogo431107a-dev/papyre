@@ -26,6 +26,7 @@
 #include "app.h"
 #include "spell.h"
 #include "recent.h"
+#include "fileicon.h"
 
 #define RECENT_TIMER 2
 
@@ -475,7 +476,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_TIMER: if (w == SPELL_TIMER) spellTimer(); else if (w == RECENT_TIMER) flushRecent(); return 0;
     case WM_SPELL: spellMessage(w, l); return 0;
     case WM_CONTEXTMENU: if (spellOn && (HWND)w == hSci) { spellContextMenu(l); return 0; } break;
-    case WM_CLOSE: if (mayDiscard()) { flushRecent(); saveGeometry(); DestroyWindow(h); } return 0;
+    case WM_CLOSE: if (mayDiscard()) { flushRecent(); saveGeometry(); DestroyWindow(h); setFileIcon(); } return 0;
     case WM_QUERYENDSESSION: return mayDiscard();
     case WM_ENDSESSION: if (w) { flushRecent(); saveGeometry(); } return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;

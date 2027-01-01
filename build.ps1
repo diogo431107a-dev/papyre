@@ -34,13 +34,13 @@ try {
     Run nmake @('/nologo', '-f', 'scintilla.mak', '..\bin\libscintilla.lib')
     Set-Location $PSScriptRoot
 
-    Write-Host "`n[3/4] Icon, menu and version info" -ForegroundColor Green
+    Write-Host "`n[3/4] Icons, menu and version info" -ForegroundColor Green
     Run rc @('/nologo', '/fo', 'build\app.res', 'res\app.rc')
 
     Write-Host "`n[4/4] $name" -ForegroundColor Green
     Run cl @(
         '/nologo', '/O2', '/GL', '/MT', '/EHsc', '/std:c++17', '/utf-8', '/DNDEBUG',
-        '/Iscintilla\include', 'src\main.cpp', 'src\spell.cpp', 'src\recent.cpp', 'build\app.res', 'scintilla\bin\libscintilla.lib',
+        '/Iscintilla\include', 'src\main.cpp', 'src\spell.cpp', 'src\recent.cpp', 'src\fileicon.cpp', 'build\app.res', 'scintilla\bin\libscintilla.lib',
         '/Fo:build\', "/Fe:build\$name.exe",
         '/link', '/LTCG', '/OPT:REF', '/OPT:ICF', '/SUBSYSTEM:WINDOWS',
         'user32.lib', 'gdi32.lib', 'imm32.lib', 'ole32.lib', 'oleaut32.lib', 'comdlg32.lib', 'shell32.lib', 'advapi32.lib'

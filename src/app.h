@@ -9,7 +9,8 @@
 #define APP_VERSION "0.1.0"
 #define APP_COPYRIGHT "Copyright (C) 2026 Diro <diro@gansoazul.com.br>"
 
-#define ID_APP         1
+#define ID_APP         1     // the lowest icon is the one Windows shows for the program
+#define ID_DOCUMENT    2     // for the files it opens
 
 #define CMD_NEW        100
 #define CMD_OPEN       101

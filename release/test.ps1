@@ -310,6 +310,29 @@ $edit = [Win.Api]::FindWindowExW($p.MainWindowHandle, $zero, 'Scintilla', $null)
 Check 'and after reopening' (Sci 2062 32) 1600
 Close $p
 
+# The icon of files opened with Papyre
+$classes = 'HKCU:\Software\Classes'
+$app = "$classes\Applications\Papyre.exe"; $own = "$classes\papyretest_auto_file"; $other = "$classes\papyretest2_auto_file"
+function IconOf($k) { if (Test-Path "$k\DefaultIcon") { (Get-Item "$k\DefaultIcon").GetValue('') } }
+function SetKey($k, $v) { New-Item $k -Force | Out-Null; Set-Item $k $v }
+if (Test-Path $app) { Remove-Item $app -Recurse }
+Close (Open)
+Check 'nothing is registered before an Open with' (Test-Path $app) $false
+foreach ($k in $app, $own) { SetKey "$k\shell\open\command" "`"$exe`" `"%1`"" }
+SetKey "$other\shell\open\command" 'notepad.exe "%1"'
+SetKey "$other\DefaultIcon" 'notepad.exe,0'
+Close (Open)
+Check 'files opened with Papyre get the page icon' (IconOf $app) "$exe,-2"
+Check 'also kinds that had no program' (IconOf $own) "$exe,-2"
+Check 'the command stays' (Get-Item "$own\shell\open\command").GetValue('') "`"$exe`" `"%1`""
+Check 'other programs keep their icon' (IconOf $other) 'notepad.exe,0'
+SetKey "$own\shell\open\command" 'notepad.exe "%1"'
+SetKey "$app\DefaultIcon" 'C:\gone\Papyre.exe,-2'
+Close (Open)
+Check 'the page goes when another program takes over' (IconOf $own) $null
+Check 'and follows Papyre to a new folder' (IconOf $app) "$exe,-2"
+foreach ($k in $app, $own, $other) { Remove-Item $k -Recurse }
+
 Remove-Item $key -Recurse
 Remove-Item $file
 Write-Host 'All tests passed'

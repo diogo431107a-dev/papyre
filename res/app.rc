@@ -2,6 +2,7 @@
 #include "../src/app.h"
 
 ID_APP ICON "app.ico"
+ID_DOCUMENT ICON "document.ico"
 
 ID_APP MENU
 BEGIN
