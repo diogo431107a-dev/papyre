@@ -27,6 +27,7 @@
 #include "spell.h"
 #include "recent.h"
 #include "fileicon.h"
+#include "highlight.h"
 
 #define RECENT_TIMER 2
 
@@ -80,6 +81,7 @@ static bool load(const wchar_t *p) {
     CloseHandle(f);
     if (ok) {
         sci(SCI_CLEARALL);
+        highlightFile(p);
         sci(SCI_ADDTEXT, got, (sptr_t)buf);   // bytes go in unchanged
         int eol = SC_EOL_CRLF;
         for (DWORD i = 0; i < got; i++)
@@ -166,6 +168,7 @@ static bool save(bool as) {
         flushRecent();
         lstrcpynW(path, p, 32768);
         noteRecent();
+        highlightFile(path);
     }
     sci(SCI_SETSAVEPOINT);
     setTitle();
@@ -292,6 +295,7 @@ static void applyFont() {
     sci(SCI_STYLESETFONT, STYLE_DEFAULT, (sptr_t)name);
     sci(SCI_STYLESETSIZEFRACTIONAL, STYLE_DEFAULT, fontSize);
     sci(SCI_STYLECLEARALL);
+    highlightColors();
 }
 
 // Windows' font dialog has lists of styles and scripts too. Hide them, and give the styles' room to the fonts.
@@ -369,7 +373,7 @@ static void showAbout() {
         WIDE(APP_COPYRIGHT) L"\n"
         L"Free software under the GNU GPL, version 3 or later. No warranty.\n"
         L"https://github.com/diogo431107a-dev/papyre\n\n"
-        L"Uses Scintilla, Copyright 1998-2021 by Neil Hodgson.",
+        L"Uses Scintilla and Lexilla, Copyright 1998-2021 by Neil Hodgson.",
         L"About " NAME, MB_OK);
 }
 
@@ -417,6 +421,7 @@ void command(int id) {
         sci(SCI_SETSAVEPOINT);
         flushRecent();
         path[0] = 0;
+        highlightFile(path);
         setTitle();
         break;
     case CMD_OPEN: {
@@ -441,6 +446,7 @@ void command(int id) {
     case CMD_WRAP:       toggleWrap(); break;
     case CMD_FONT:       chooseFont(); break;
     case CMD_SPELLING:   spellToggle(); break;
+    case CMD_HIGHLIGHT:  highlightToggle(); break;
     case CMD_KEYS:       showKeys(); break;
     case CMD_ABOUT:      showAbout(); break;
     default: if (const wchar_t *file = recentPath(id)) openRecent(file);
@@ -459,6 +465,7 @@ static void updateMenu(HMENU m) {
     enable(CMD_PASTE, sci(SCI_CANPASTE));
     CheckMenuItem(m, CMD_WRAP, sci(SCI_GETWRAPMODE) == SC_WRAP_NONE ? MF_UNCHECKED : MF_CHECKED);
     CheckMenuItem(m, CMD_SPELLING, spellOn ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(m, CMD_HIGHLIGHT, highlightOn() ? MF_CHECKED : MF_UNCHECKED);
 }
 
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {

@@ -9,6 +9,7 @@ cross=x86_64-w64-mingw32
 # Speed, with whole-program optimization, and unused code dropped at
 # the end. -ffunction-sections is left out: it made the .exe bigger.
 flags="-std=c++17 -O2 -flto=auto -DNDEBUG -Iscintilla/include -Iscintilla/src"
+lexflags="-std=c++20 -O2 -flto=auto -DNDEBUG -w -Ilexilla/include -Ilexilla/lexlib -Iscintilla/include"
 out=build/gcc
 dir="Papyre-$version"
 mkdir -p "$out/obj"
@@ -19,8 +20,10 @@ command -v "$cxx" >/dev/null || cxx=$cross-g++
 
 ls scintilla/src/*.cxx scintilla/win32/*.cxx | grep -v ScintillaDLL |
     xargs -P "$(nproc)" -I{} sh -c '"$1" $2 -c "$3" -o "$4/obj/$(basename "$3" .cxx).o"' _ "$cxx" "$flags" {} "$out"
+ls lexilla/lexers/*.cxx lexilla/lexlib/*.cxx |
+    xargs -P "$(nproc)" -I{} sh -c '"$1" $2 -c "$3" -o "$4/obj/$(basename "$3" .cxx).o"' _ "$cxx" "$lexflags" {} "$out"
 $cross-windres res/app.rc -o "$out/obj/app.res.o"
-"$cxx" $flags -municode -mwindows -static -s -Wl,--gc-sections src/main.cpp src/spell.cpp src/recent.cpp src/fileicon.cpp "$out"/obj/*.o -o "$out/Papyre.exe" \
+"$cxx" $flags -municode -mwindows -static -s -Wl,--gc-sections -Ilexilla/include -Ilexilla/lexlib src/main.cpp src/spell.cpp src/recent.cpp src/fileicon.cpp src/highlight.cpp src/languages.cpp src/markdown.cpp "$out"/obj/*.o -o "$out/Papyre.exe" \
     -lcomdlg32 -limm32 -lole32 -loleaut32 -luuid -lgdi32 -lshell32 -ladvapi32
 
 rm -rf "$out/$dir" "$out/$dir-windows-x64-gcc.zip"

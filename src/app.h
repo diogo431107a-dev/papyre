@@ -33,6 +33,7 @@
 #define CMD_WRAP       400
 #define CMD_SPELLING   401
 #define CMD_FONT       402
+#define CMD_HIGHLIGHT  403
 
 #define CMD_KEYS       500
 #define CMD_ABOUT      501

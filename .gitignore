@@ -1,6 +1,7 @@
 # Build output
 /build/
 /scintilla/bin/
+/lexilla/bin/
 *.obj
 *.pdb
 *.res

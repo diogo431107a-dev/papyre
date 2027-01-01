@@ -37,6 +37,8 @@ Papyre reopens with the window size, position and maximized state it had when yo
 
 When you choose Papyre in Windows' "Open with", your files get a plain page as their icon. Papyre sets this as it closes, and never changes which program opens a file.
 
+Format > Syntax Highlighting colors Markdown, source code and data files such as JSON and YAML. The file's extension picks the language. It starts on, and plain `.txt` files never use it.
+
 Format > Font sets the font and its size for every file. Papyre starts with Consolas 11 and remembers what you pick.
 
 Format > Check Spelling underlines misspelled English words with the spell checker built into Windows, so English has to be installed there. It checks the text on screen about half a second after you press Enter or type punctuation. Right-click an underlined word for corrections, or to add it to your Windows dictionary, which other programs use too. While it's off, none of it is loaded.
@@ -101,16 +103,25 @@ nmake /nologo -f scintilla.mak ..\bin\libscintilla.lib
 cd ..\..
 ```
 
-**3. Compile the icons, menu and version info.**
+**3. Build Lexilla,** which does the syntax highlighting.
+
+```powershell
+New-Item -ItemType Directory -Force lexilla\bin
+cd lexilla
+nmake /nologo -f build.mak
+cd ..
+```
+
+**4. Compile the icons, menu and version info.**
 
 ```powershell
 rc /nologo /fo build\app.res res\app.rc
 ```
 
-**4. Compile and link Papyre.**
+**5. Compile and link Papyre.**
 
 ```powershell
-cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\main.cpp src\spell.cpp src\recent.cpp src\fileicon.cpp build\app.res scintilla\bin\libscintilla.lib /Fo:build\ /Fe:build\Papyre.exe /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib advapi32.lib
+cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include /Ilexilla\include /Ilexilla\lexlib src\main.cpp src\spell.cpp src\recent.cpp src\fileicon.cpp src\highlight.cpp src\languages.cpp src\markdown.cpp build\app.res scintilla\bin\libscintilla.lib lexilla\bin\lexilla.lib /Fo:build\ /Fe:build\Papyre.exe /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib advapi32.lib
 ```
 
 | Flag | What it does |
@@ -128,6 +139,7 @@ cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include src\
 | `src` | Papyre's source. The name is set in `app.h` |
 | `res` | Icons, menu and version info |
 | `scintilla` | Scintilla 5.4.1 source, unmodified apart from line endings, with only the files the build needs |
+| `lexilla` | Lexilla 5.6.0 source, with only the lexers Papyre uses. `build.mak` is Papyre's, and `LexBibTeX.cxx` has one fix. Papyre's own Markdown lexer is in `src` |
 | `release` | Notes, scripts and extra files for releases |
 | `build` | Build output, not committed |
 

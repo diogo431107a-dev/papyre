@@ -282,6 +282,39 @@ Check 'without an extension, it keeps the one it had' (WaitTitle $p "$dir\code3.
 Close $p
 Remove-Item $dir -Recurse
 
+# Syntax highlighting
+$dir = Join-Path $env:SystemDrive 'papyre-colors'
+New-Item -ItemType Directory -Force $dir | Out-Null
+function OpenAt($name, $text) {
+    [IO.File]::WriteAllText("$dir\$name", $text)
+    $script:p = Start-Process $exe "`"$dir\$name`"" -PassThru
+    Check "$name opens" (WaitTitle $p "$dir\$name - Papyre") "$dir\$name - Papyre"
+    $script:h = $p.MainWindowHandle
+    $script:edit = [Win.Api]::FindWindowExW($h, $zero, 'Scintilla', $null)
+}
+function StyleAt($at) { Sci 4003 0 -1 | Out-Null; Sci 2010 $at }           # SCI_COLOURISE, SCI_GETSTYLEAT
+$text = "# One`n**two** three`n"
+OpenAt 'a.txt' $text
+Check 'plain text has no lexer' (Sci 4002) 0                               # SCI_GETLEXER
+$height = Sci 2279                                                         # SCI_TEXTHEIGHT
+SaveAs $h 103 "$dir\b.md"
+Check 'it is saved as Markdown' (WaitTitle $p "$dir\b.md - Papyre") "$dir\b.md - Papyre"
+Check 'a heading is colored' (StyleAt 2) 6
+Check 'and bold text' (StyleAt 8) 2
+Check 'lines are as high as before' (Sci 2279) $height
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]403, $zero) | Out-Null          # CMD_HIGHLIGHT
+Check 'highlighting turns off' (StyleAt 2) 0
+Check 'and that is stored' (Get-ItemProperty $key).Highlighting 0
+Close $p
+OpenAt 'c.py' "def f(): return 'x'`n"
+Check 'it stays off' (StyleAt 0) 0
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]403, $zero) | Out-Null
+Check 'until turned on again' (StyleAt 0) 5
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]100, $zero) | Out-Null          # CMD_NEW
+Check 'a new file is plain' (Sci 4002) 0
+Close $p
+Remove-Item $dir -Recurse
+
 # Font
 $p = Open
 $h = $p.MainWindowHandle

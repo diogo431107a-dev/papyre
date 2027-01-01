@@ -30,6 +30,7 @@ BEGIN
         MENUITEM "&Word Wrap", CMD_WRAP
         MENUITEM "&Font...", CMD_FONT
         MENUITEM "Check &Spelling", CMD_SPELLING
+        MENUITEM "Syntax &Highlighting", CMD_HIGHLIGHT
     END
     POPUP "&View"
     BEGIN

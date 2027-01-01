@@ -1,5 +1,6 @@
-Papyre includes Scintilla 5.4.1, https://www.scintilla.org
-Its license follows. Keep this file with every copy of Papyre.exe you
+Papyre includes Scintilla 5.4.1 and parts of Lexilla 5.6.0,
+https://www.scintilla.org
+Their license follows. Keep this file with every copy of Papyre.exe you
 give to anyone.
 
 ----------------------------------------------------------------------

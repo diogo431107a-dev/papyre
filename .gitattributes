@@ -3,6 +3,7 @@
 
 # Third-party source: keep byte for byte
 scintilla/** -text
+lexilla/** -text
 
 *.ico binary
 *.png binary
