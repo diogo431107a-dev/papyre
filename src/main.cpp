@@ -98,14 +98,54 @@ static bool load(const wchar_t *p) {
     return ok;
 }
 
+// What the Open and Save dialogs show. Text files come first, so they are the default.
+#define TEXT_FILES \
+    L"*.txt;*.text;*.md;*.markdown;*.mdown;*.rst;*.adoc;*.asciidoc;*.org;*.tex;*.bib;*.log;*.csv;" \
+    L"*.tsv;*.json;*.jsonl;*.jsonc;*.json5;*.xml;*.yaml;*.yml;*.toml;*.ini;*.cfg;*.conf;*.config;" \
+    L"*.properties;*.env;*.reg;*.inf;*.nfo;*.opml;*.srt;*.vtt;*.diff;*.patch;*.gitignore;" \
+    L"*.gitattributes;*.editorconfig"
+#define SOURCE_FILES \
+    L"*.c;*.h;*.cc;*.cpp;*.cxx;*.hh;*.hpp;*.hxx;*.inl;*.ixx;*.m;*.mm;*.cs;*.vb;*.fs;*.fsi;*.fsx;" \
+    L"*.java;*.kt;*.kts;*.scala;*.groovy;*.gradle;*.go;*.rs;*.zig;*.nim;*.d;*.swift;*.dart;*.py;" \
+    L"*.pyw;*.pyi;*.rb;*.php;*.pl;*.pm;*.lua;*.r;*.jl;*.js;*.mjs;*.cjs;*.jsx;*.ts;*.mts;*.cts;" \
+    L"*.tsx;*.vue;*.svelte;*.astro;*.html;*.htm;*.css;*.scss;*.sass;*.less;*.sql;*.graphql;*.gql;" \
+    L"*.proto;*.sh;*.bash;*.zsh;*.fish;*.ps1;*.psm1;*.psd1;*.bat;*.cmd;*.vbs;*.asm;*.s;*.ex;" \
+    L"*.exs;*.erl;*.hrl;*.hs;*.ml;*.mli;*.clj;*.cljs;*.lisp;*.el;*.scm;*.rkt;*.pas;*.dpr;*.ada;" \
+    L"*.adb;*.ads;*.f90;*.f95;*.v;*.sv;*.vhd;*.vhdl;*.sol;*.glsl;*.hlsl;*.wgsl;*.vert;*.frag;" \
+    L"*.tf;*.cmake;*.mak;*.mk;*.rc;*.idl;*.cr;*.coffee;*.tcl;*.awk;makefile;dockerfile"
+enum { TEXT_GROUP = 1, SOURCE_GROUP, ALL_GROUP };
+
+// The first group whose dialog filter would show this file
+static DWORD groupOf(const wchar_t *file) {
+    const wchar_t *slash = wcsrchr(file, L'\\'), *name = slash ? slash + 1 : file, *dot = wcsrchr(name, L'.');
+    DWORD group = TEXT_GROUP;
+    for (const wchar_t *list : { TEXT_FILES, SOURCE_FILES }) {
+        for (const wchar_t *p = list; *p;) {
+            size_t n = wcscspn(p, L";");
+            const wchar_t *want = *p == L'*' ? p + 1 : p, *have = *p == L'*' ? dot : name;
+            size_t w = n - (size_t)(want - p);
+            if (have && wcslen(have) == w && !_wcsnicmp(have, want, w)) return group;
+            p += n + (p[n] == L';');
+        }
+        group++;
+    }
+    return ALL_GROUP;
+}
+
 static bool pick(bool save, wchar_t *out) {
     OPENFILENAMEW o = {};
     o.lStructSize = sizeof o;
     o.hwndOwner = hMain;
     o.lpstrFile = out;
     o.nMaxFile = 32768;
-    o.lpstrFilter = L"Text files\0*.txt\0All files\0*.*\0";
-    o.lpstrDefExt = L"txt";
+    o.lpstrFilter = L"Text files\0" TEXT_FILES L"\0Source code\0" SOURCE_FILES L"\0All files\0*.*\0";
+    // A file being saved again under another name keeps its kind, or .md could become .md.txt
+    o.nFilterIndex = save && out[0] ? groupOf(out) : (DWORD)TEXT_GROUP;
+    static wchar_t extension[32];
+    const wchar_t *dot = save ? wcsrchr(out, L'.') : 0;
+    bool keep = dot && !wcschr(dot, L'\\') && dot[1] && wcslen(dot) < 32;
+    lstrcpynW(extension, keep ? dot + 1 : L"txt", 32);
+    o.lpstrDefExt = extension;
     o.Flags = save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST;
     return save ? GetSaveFileNameW(&o) : GetOpenFileNameW(&o);
 }

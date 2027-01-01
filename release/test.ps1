@@ -13,6 +13,20 @@ public struct RECT { public int Left, Top, Right, Bottom; }
 [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool repaint);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetMenuStringW(IntPtr menu, int item, System.Text.StringBuilder s, int max, uint flags);
+delegate bool Each(IntPtr h, IntPtr l);
+[DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each each, IntPtr l);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int max);
+public static IntPtr FindEdit(IntPtr box) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(box, (h, l) => {
+        var s = new System.Text.StringBuilder(50);
+        GetClassNameW(h, s, 50);
+        if (s.ToString() != "Edit" || !IsWindowVisible(h)) return true;
+        found = h;
+        return false;
+    }, IntPtr.Zero);
+    return found;
+}
 [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
 [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")] public static extern IntPtr SendTextW(IntPtr h, uint m, IntPtr w, string l);
@@ -229,6 +243,43 @@ Start-Sleep -Milliseconds 500
 Check 'a missing file leaves the list' (FileMenu $h).Contains("$dir\r9.txt") $false
 $p.Kill(); $p.WaitForExit()
 $file = $main
+Remove-Item $dir -Recurse
+
+# Names given in the Save dialog
+function SaveAs($h, $command, $name) {
+    [Win.Api]::PostMessageW($h, 0x111, [IntPtr]$command, $zero) | Out-Null
+    $box = $zero; $field = $zero
+    foreach ($i in 1..100) {
+        Start-Sleep -Milliseconds 100
+        $box = [Win.Api]::FindWindowExW($zero, $zero, '#32770', 'Save As')
+        if ($box -eq $zero) { continue }
+        $field = [Win.Api]::FindEdit($box)
+        if ($field -ne $zero) { break }
+    }
+    if ($field -eq $zero) { throw 'FAILED: no Save dialog' }
+    Start-Sleep -Milliseconds 700
+    [Win.Api]::SendMessageW($field, 0xB1, $zero, [IntPtr]-1) | Out-Null     # EM_SETSEL, all of it
+    [Win.Api]::SendTextW($field, 0xC2, $zero, $name) | Out-Null             # EM_REPLACESEL, like typing
+    Start-Sleep -Milliseconds 300
+    [Win.Api]::PostMessageW($box, 0x111, [IntPtr]1, $zero) | Out-Null
+    foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; if ([Win.Api]::FindWindowExW($zero, $zero, '#32770', 'Save As') -eq $zero) { break } }
+}
+$dir = Join-Path $env:SystemDrive 'papyre-save'
+New-Item -ItemType Directory -Force $dir | Out-Null
+$p = Start-Process $exe -PassThru
+WaitTitle $p 'Untitled - Papyre' | Out-Null
+$h = $p.MainWindowHandle
+SaveAs $h $CMD_SAVE "$dir\note"
+Check 'a new file gets .txt' (WaitTitle $p "$dir\note.txt - Papyre") "$dir\note.txt - Papyre"
+SaveAs $h 103 "$dir\note.md"
+Check 'a name ending in .md stays .md' (WaitTitle $p "$dir\note.md - Papyre") "$dir\note.md - Papyre"
+SaveAs $h 103 "$dir\code.rs"
+Check 'and so does source code' (WaitTitle $p "$dir\code.rs - Papyre") "$dir\code.rs - Papyre"
+SaveAs $h 103 "$dir\code2.rs"
+Check 'also when saved again' (WaitTitle $p "$dir\code2.rs - Papyre") "$dir\code2.rs - Papyre"
+SaveAs $h 103 "$dir\code3"
+Check 'without an extension, it keeps the one it had' (WaitTitle $p "$dir\code3.rs - Papyre") "$dir\code3.rs - Papyre"
+Close $p
 Remove-Item $dir -Recurse
 
 # Font

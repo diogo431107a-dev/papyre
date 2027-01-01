@@ -39,6 +39,8 @@ Format > Font sets the font and its size for every file. Papyre starts with Cons
 
 Format > Check Spelling underlines misspelled English words with the spell checker built into Windows, so English has to be installed there. It checks the text on screen about half a second after you press Enter or type punctuation. Right-click an underlined word for corrections, or to add it to your Windows dictionary, which other programs use too. While it's off, none of it is loaded.
 
+The Open dialog shows common text formats at first, such as `.txt`, `.md`, `.json` and `.csv`. You can switch it to source code or to all files.
+
 The File menu lists the last 10 files. Choosing one opens it in the same window, or in a new one if you have unsaved changes.
 
 You can also drop a file onto `Papyre.exe`. Files are read and written as UTF-8. Don't save over UTF-16 or old ANSI files with it.
