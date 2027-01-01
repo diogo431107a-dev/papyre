@@ -18,21 +18,48 @@
 #define NOMINMAX
 #include <windows.h>
 #include <commdlg.h>
+#include <dlgs.h>
 #include <shellapi.h>
 #include <algorithm>
 #include <cwchar>
 #include "Scintilla.h"
 #include "app.h"
+#include "spell.h"
+#include "recent.h"
+
+#define RECENT_TIMER 2
 
 #define WIDE_(s) L##s
 #define WIDE(s) WIDE_(s)
 #define NAME WIDE(APP_NAME)
 
-static HWND hMain, hSci;
+HWND hMain, hSci;
 static wchar_t path[32768];
 
 static sptr_t sci(unsigned m, uptr_t w = 0, sptr_t l = 0) { return SendMessageW(hSci, m, w, l); }
 static void fail(const wchar_t *msg) { MessageBoxW(hMain, msg, NAME, MB_ICONERROR); }
+
+// Windows' own words for what went wrong
+static void failWith(const wchar_t *file, DWORD error) {
+    static wchar_t text[33800];
+    wchar_t reason[1000];
+    if (!FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, 0, error, 0, reason, 1000, 0))
+        swprintf(reason, 1000, L"Error %lu", error);
+    swprintf(text, 33800, L"%ls\n\n%ls", file, reason);
+    fail(text);
+}
+
+// The list of recent files is written once things are quiet, so it never delays opening or saving
+static bool recentDue;
+static void noteRecent() {
+    recentDue = true;
+    SetTimer(hMain, RECENT_TIMER, 200, 0);
+}
+static void flushRecent() {
+    KillTimer(hMain, RECENT_TIMER);
+    if (recentDue && path[0]) recentAdd(path);
+    recentDue = false;
+}
 
 static void setTitle() {
     static wchar_t t[33000];
@@ -42,7 +69,7 @@ static void setTitle() {
 
 static bool load(const wchar_t *p) {
     HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    if (f == INVALID_HANDLE_VALUE) { fail(L"Could not open the file."); return false; }
+    if (f == INVALID_HANDLE_VALUE) { failWith(p, GetLastError()); return false; }
     LARGE_INTEGER n;
     char *buf = nullptr;
     DWORD got = 0;
@@ -60,7 +87,11 @@ static bool load(const wchar_t *p) {
         sci(SCI_GOTOPOS, 0);
         sci(SCI_EMPTYUNDOBUFFER);
         sci(SCI_SETSAVEPOINT);
-        if (p != path) lstrcpynW(path, p, 32768);
+        flushRecent();
+        static wchar_t full[32768];             // so that it still points there if the current folder changes
+        DWORD n = GetFullPathNameW(p, 32768, full, 0);
+        lstrcpynW(path, n && n < 32768 ? full : p, 32768);
+        noteRecent();
     } else fail(L"Could not read the file.");
     if (buf) HeapFree(GetProcessHeap(), 0, buf);
     setTitle();
@@ -90,7 +121,11 @@ static bool save(bool as) {
     bool ok = WriteFile(f, text, len, &put, 0) && put == len && SetEndOfFile(f);
     ok = CloseHandle(f) && ok;
     if (!ok) { fail(L"Could not save the file."); return false; }
-    lstrcpynW(path, p, 32768);
+    if (lstrcmpW(path, p)) {
+        flushRecent();
+        lstrcpynW(path, p, 32768);
+        noteRecent();
+    }
     sci(SCI_SETSAVEPOINT);
     setTitle();
     return true;
@@ -103,20 +138,37 @@ static bool mayDiscard() {
 }
 
 // Settings live in the registry: read once at launch, written on close or change
-static const wchar_t *const REG_KEY = L"Software\\" NAME;
+extern const wchar_t *const REG_KEY;
+const wchar_t *const REG_KEY = L"Software\\" NAME;
 
 struct Geometry { RECT rc; DWORD maximized; };   // rc is the unmaximized window, in screen coordinates
 static Geometry geometry;                        // as stored in the registry
 static bool haveGeometry;
 static RECT cascaded;                            // where this window opened, if shifted from another
-static DWORD wrapAtStart;
+static bool wrapAtStart;
+static wchar_t fontName[LF_FACESIZE] = L"Consolas";
+static DWORD fontSize = 1100;                    // in hundredths of a point
+
+static bool readFlag(HKEY k, const wchar_t *name) {
+    DWORD v, type, n = sizeof v;
+    return RegQueryValueExW(k, name, 0, &type, (BYTE *)&v, &n) == ERROR_SUCCESS && type == REG_DWORD && n == sizeof v && v;
+}
 
 static void loadSettings() {
     HKEY k;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, REG_KEY, 0, KEY_QUERY_VALUE, &k) != ERROR_SUCCESS) return;
-    DWORD type, n = sizeof wrapAtStart;
-    if (RegQueryValueExW(k, L"WordWrap", 0, &type, (BYTE *)&wrapAtStart, &n) != ERROR_SUCCESS ||
-        type != REG_DWORD || n != sizeof wrapAtStart) wrapAtStart = 0;
+    wrapAtStart = readFlag(k, L"WordWrap");
+    spellOn = readFlag(k, L"Spelling");         // the checker itself loads at the first check
+    DWORD type, n = sizeof fontName - sizeof(wchar_t), size;
+    wchar_t name[LF_FACESIZE] = {};
+    if (RegQueryValueExW(k, L"Font", 0, &type, (BYTE *)name, &n) == ERROR_SUCCESS && type == REG_SZ && name[0]) {
+        n = sizeof size;
+        if (RegQueryValueExW(k, L"FontSize", 0, &type, (BYTE *)&size, &n) == ERROR_SUCCESS &&
+            type == REG_DWORD && n == sizeof size && size >= 100 && size <= 100000) {
+            lstrcpynW(fontName, name, LF_FACESIZE);
+            fontSize = size;
+        }
+    }
     n = sizeof geometry;
     haveGeometry = RegQueryValueExW(k, L"Window", 0, &type, (BYTE *)&geometry, &n) == ERROR_SUCCESS &&
                    type == REG_BINARY && n == sizeof geometry;
@@ -193,6 +245,52 @@ static void cascade(RECT *r) {
     cascaded = *r;
 }
 
+static void applyFont() {
+    char name[LF_FACESIZE * 3];
+    WideCharToMultiByte(CP_UTF8, 0, fontName, -1, name, sizeof name, 0, 0);
+    sci(SCI_STYLESETFONT, STYLE_DEFAULT, (sptr_t)name);
+    sci(SCI_STYLESETSIZEFRACTIONAL, STYLE_DEFAULT, fontSize);
+    sci(SCI_STYLECLEARALL);
+}
+
+// Windows' font dialog has lists of styles and scripts too. Hide them, and give the styles' room to the fonts.
+static UINT_PTR CALLBACK fontDialog(HWND h, UINT m, WPARAM, LPARAM) {
+    if (m != WM_INITDIALOG) return 0;
+    RECT style;
+    GetWindowRect(GetDlgItem(h, cmb2), &style);
+    for (int id : { (int)stc1, (int)cmb1 }) {
+        RECT r;
+        HWND c = GetDlgItem(h, id);
+        GetWindowRect(c, &r);
+        SetWindowPos(c, 0, 0, 0, style.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
+    }
+    for (int id : { (int)stc2, (int)cmb2, (int)stc4, (int)cmb5 }) ShowWindow(GetDlgItem(h, id), SW_HIDE);
+    return 0;
+}
+
+static void chooseFont() {
+    LOGFONTW f = {};
+    HDC dc = GetDC(hMain);
+    f.lfHeight = -MulDiv((int)fontSize, GetDeviceCaps(dc, LOGPIXELSY), 7200);
+    ReleaseDC(hMain, dc);
+    f.lfWeight = FW_NORMAL;
+    f.lfCharSet = DEFAULT_CHARSET;
+    lstrcpynW(f.lfFaceName, fontName, LF_FACESIZE);
+    CHOOSEFONTW c = {};
+    c.lStructSize = sizeof c;
+    c.hwndOwner = hMain;
+    c.lpLogFont = &f;
+    c.lpfnHook = fontDialog;
+    c.Flags = CF_SCREENFONTS | CF_INITTOLOGFONTSTRUCT | CF_NOVERTFONTS | CF_NOSCRIPTSEL | CF_FORCEFONTEXIST | CF_ENABLEHOOK;
+    if (!ChooseFontW(&c)) return;
+    lstrcpynW(fontName, f.lfFaceName, LF_FACESIZE);
+    fontSize = (DWORD)c.iPointSize * 10;
+    applyFont();
+    sci(SCI_SETSCROLLWIDTH, 1);                 // measured again in the new font
+    RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Font", REG_SZ, fontName, (DWORD)((lstrlenW(fontName) + 1) * sizeof(wchar_t)));
+    RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"FontSize", REG_DWORD, &fontSize, sizeof fontSize);
+}
+
 static void toggleWrap() {
     DWORD v = sci(SCI_GETWRAPMODE) == SC_WRAP_NONE;
     sci(SCI_SETWRAPMODE, v ? SC_WRAP_WORD : SC_WRAP_NONE);
@@ -230,13 +328,49 @@ static void showAbout() {
         L"About " NAME, MB_OK);
 }
 
-static void command(int id) {
+// Opens here if nothing would be lost, and in a new window otherwise
+static void openRecent(const wchar_t *file) {
+    static wchar_t p[32768];
+    lstrcpynW(p, file, 32768);                  // the list behind it can change
+    bool empty = !path[0] && !sci(SCI_GETLENGTH);
+    if (CompareStringOrdinal(p, -1, path, -1, TRUE) == CSTR_EQUAL) return;   // it's this one
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (f == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        // Forget it only if it's really gone, not if its drive isn't connected
+        wchar_t drive[] = { p[0], L':', L'\\', 0 };
+        if (error == ERROR_FILE_NOT_FOUND ||
+            (error == ERROR_PATH_NOT_FOUND && (p[1] != L':' || GetFileAttributesW(drive) != INVALID_FILE_ATTRIBUTES)))
+            recentRemove(p);
+        failWith(p, error);
+        return;
+    }
+    CloseHandle(f);
+    if (empty || !sci(SCI_GETMODIFY)) { load(p); return; }
+    static wchar_t exe[32768], line[65600];
+    GetModuleFileNameW(0, exe, 32768);
+    swprintf(line, 65600, L"\"%ls\" \"%ls\"", exe, p);
+    STARTUPINFOW si = {};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(exe, line, 0, 0, FALSE, 0, 0, 0, &si, &pi)) { failWith(p, GetLastError()); return; }
+    AllowSetForegroundWindow(pi.dwProcessId);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
+void saveSpelling(DWORD on) {
+    RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Spelling", REG_DWORD, &on, sizeof on);
+}
+
+void command(int id) {
     switch (id) {
     case CMD_NEW:
         if (!mayDiscard()) break;
         sci(SCI_CLEARALL);
         sci(SCI_EMPTYUNDOBUFFER);
         sci(SCI_SETSAVEPOINT);
+        flushRecent();
         path[0] = 0;
         setTitle();
         break;
@@ -255,17 +389,22 @@ static void command(int id) {
     case CMD_COPY:       sci(SCI_COPY); break;
     case CMD_PASTE:      sci(SCI_PASTE); break;
     case CMD_SELECTALL:  sci(SCI_SELECTALL); break;
+    case CMD_DELETE:     sci(SCI_CLEAR); break;
     case CMD_ZOOMIN:     sci(SCI_ZOOMIN); break;
     case CMD_ZOOMOUT:    sci(SCI_ZOOMOUT); break;
     case CMD_ZOOMRESET:  sci(SCI_SETZOOM, 0); break;
     case CMD_WRAP:       toggleWrap(); break;
+    case CMD_FONT:       chooseFont(); break;
+    case CMD_SPELLING:   spellToggle(); break;
     case CMD_KEYS:       showKeys(); break;
     case CMD_ABOUT:      showAbout(); break;
+    default: if (const wchar_t *file = recentPath(id)) openRecent(file);
     }
 }
 
 // Grey out what can't be used and tick what is on, only when a menu is opened
 static void updateMenu(HMENU m) {
+    if (m == GetSubMenu(GetMenu(hMain), 0)) { flushRecent(); recentMenu(m); return; }
     auto enable = [m](int id, bool on) { EnableMenuItem(m, id, on ? MF_ENABLED : MF_GRAYED); };
     bool selection = !sci(SCI_GETSELECTIONEMPTY);
     enable(CMD_UNDO, sci(SCI_CANUNDO));
@@ -274,6 +413,7 @@ static void updateMenu(HMENU m) {
     enable(CMD_COPY, selection);
     enable(CMD_PASTE, sci(SCI_CANPASTE));
     CheckMenuItem(m, CMD_WRAP, sci(SCI_GETWRAPMODE) == SC_WRAP_NONE ? MF_UNCHECKED : MF_CHECKED);
+    CheckMenuItem(m, CMD_SPELLING, spellOn ? MF_CHECKED : MF_UNCHECKED);
 }
 
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -285,11 +425,15 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_NOTIFY: {
         unsigned c = ((NMHDR *)l)->code;
         if (c == SCN_SAVEPOINTREACHED || c == SCN_SAVEPOINTLEFT) setTitle();
+        if (spellOn) spellNotify((SCNotification *)l);
         return 0;
     }
-    case WM_CLOSE: if (mayDiscard()) { saveGeometry(); DestroyWindow(h); } return 0;
+    case WM_TIMER: if (w == SPELL_TIMER) spellTimer(); else if (w == RECENT_TIMER) flushRecent(); return 0;
+    case WM_SPELL: spellMessage(w, l); return 0;
+    case WM_CONTEXTMENU: if (spellOn && (HWND)w == hSci) { spellContextMenu(l); return 0; } break;
+    case WM_CLOSE: if (mayDiscard()) { flushRecent(); saveGeometry(); DestroyWindow(h); } return 0;
     case WM_QUERYENDSESSION: return mayDiscard();
-    case WM_ENDSESSION: if (w) saveGeometry(); return 0;
+    case WM_ENDSESSION: if (w) { flushRecent(); saveGeometry(); } return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, m, w, l);
@@ -326,9 +470,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
                          0, 0, r.right, r.bottom, hMain, 0, inst, 0);
     if (!hSci) return 1;
     sci(SCI_SETCODEPAGE, SC_CP_UTF8);
-    sci(SCI_STYLESETFONT, STYLE_DEFAULT, (sptr_t)"Consolas");
-    sci(SCI_STYLESETSIZE, STYLE_DEFAULT, 11);
-    sci(SCI_STYLECLEARALL);
+    applyFont();
     sci(SCI_SETMARGINWIDTHN, 1, 0);
     sci(SCI_SETSCROLLWIDTH, 1);
     sci(SCI_SETSCROLLWIDTHTRACKING, 1);

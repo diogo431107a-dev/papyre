@@ -12,6 +12,12 @@ public struct RECT { public int Left, Top, Right, Bottom; }
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool repaint);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetMenuStringW(IntPtr menu, int item, System.Text.StringBuilder s, int max, uint flags);
+[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+[DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")] public static extern IntPtr SendTextW(IntPtr h, uint m, IntPtr w, string l);
+[DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr m, int at);
 [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
 '@
@@ -19,7 +25,7 @@ public struct RECT { public int Left, Top, Right, Bottom; }
 $exe = "$(Split-Path $PSScriptRoot)\build\Papyre.exe"
 $key = 'HKCU:\Software\Papyre'
 $file = Join-Path ([IO.Path]::GetTempPath()) 'papyre-test.txt'
-$CMD_SAVE = 102; $CMD_WRAP = 400   # from src\app.h
+$CMD_SAVE = 102; $CMD_WRAP = 400; $CMD_SPELLING = 401; $CMD_FONT = 402   # from src\app.h
 $zero = [IntPtr]::Zero
 
 function Check($what, $got, $want) {
@@ -80,6 +86,140 @@ Check 'maximized is remembered' ([Win.Api]::IsZoomed($h)) $true
 [Win.Api]::ShowWindow($h, 9) | Out-Null
 Start-Sleep -Milliseconds 500
 Check 'un-maximizing returns to the same place' (Place $h) '120,90,820,590'
+Close $p
+
+
+# Spelling
+function SendKeys($text) { foreach ($c in $text.ToCharArray()) { [Win.Api]::SendMessageW($edit, 0x102, [IntPtr][int]$c, $zero) | Out-Null } }
+function Sci($m, $w = 0, $l = 0) { [int][Win.Api]::SendMessageW($edit, $m, [IntPtr]$w, [IntPtr]$l) }
+function Marked($at) { Sci 2507 8 $at }                    # SCI_INDICATORVALUEAT
+function WaitMarked($at) { foreach ($i in 1..100) { if (Marked $at) { return 1 }; Start-Sleep -Milliseconds 100 }; 0 }
+[IO.File]::WriteAllText($file, "I recieve this`r`n")
+$p = Open
+$h = $p.MainWindowHandle
+$edit = [Win.Api]::FindWindowExW($h, $zero, 'Scintilla', $null)
+[Win.Api]::PostMessageW($h, 0x111, [IntPtr]$CMD_SPELLING, $zero) | Out-Null
+Check 'a misspelled word is underlined' (WaitMarked 3) 1
+Check 'a correct word is not' (Marked 11) 0
+Check 'spelling is stored' (Get-ItemProperty $key).Spelling 1
+Sci 2025 16 | Out-Null                                    # SCI_GOTOPOS, the last line
+SendKeys 'Some wrng'
+Start-Sleep -Milliseconds 1200
+Check 'nothing is checked before Enter or punctuation' (Marked 22) 0
+SendKeys '.'
+Check 'the check waits after the trigger' (Marked 22) 0
+Check 'then it runs' (WaitMarked 22) 1
+SendKeys ' More, hel'
+Start-Sleep -Milliseconds 1500
+Check 'a half-typed word is not underlined' (Marked 33) 0
+Sci 2025 5 | Out-Null                                     # into "recieve"
+[Win.Api]::PostMessageW($h, 0x7B, $edit, [IntPtr]-1) | Out-Null
+$menu = $zero
+foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; $menu = [Win.Api]::FindWindowExW($zero, $zero, '#32768', $null); if ($menu -ne $zero) { break } }
+$first = New-Object Text.StringBuilder 100
+[Win.Api]::GetMenuStringW([Win.Api]::SendMessageW($menu, 0x1E1, $zero, $zero), 0, $first, 100, 0x400) | Out-Null
+Check 'right-click offers the correction' $first.ToString() 'receive'
+foreach ($k in 0x28, 0x0D) { [Win.Api]::PostMessageW($h, 0x100, [IntPtr]$k, $zero) | Out-Null; Start-Sleep -Milliseconds 300 }
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]$CMD_SAVE, $zero) | Out-Null
+Check 'choosing it corrects the word' ([IO.File]::ReadAllText($file)) "I receive this`r`nSome wrng. More, hel"
+Close $p
+$p = Open
+$edit = [Win.Api]::FindWindowExW($p.MainWindowHandle, $zero, 'Scintilla', $null)
+Start-Sleep -Milliseconds 1500
+Check 'nothing runs at launch' (Marked 22) 0
+Sci 2025 0 | Out-Null
+SendKeys "`r"
+Check 'Enter checks the screen' (WaitMarked 24) 1
+[Win.Api]::SendMessageW($p.MainWindowHandle, 0x111, [IntPtr]$CMD_SPELLING, $zero) | Out-Null
+Check 'switching it off removes the underlines' (Marked 24) 0
+Check 'and is stored' (Get-ItemProperty $key).Spelling 0
+[Win.Api]::SendMessageW($p.MainWindowHandle, 0x111, [IntPtr]$CMD_SAVE, $zero) | Out-Null
+Close $p
+
+# Recent files
+function FileMenu($h) {
+    $m = [Win.Api]::GetSubMenu([Win.Api]::GetMenu($h), 0)
+    [Win.Api]::SendMessageW($h, 0x117, $m, $zero) | Out-Null   # WM_INITMENUPOPUP
+    $lines = foreach ($i in 0..9) {
+        $s = New-Object Text.StringBuilder 300
+        if ([Win.Api]::GetMenuStringW($m, 700 + $i, $s, 300, 0)) { $s.ToString() }
+    }
+    , @($lines)
+}
+function WaitTitle($p, $want) { foreach ($i in 1..50) { $p.Refresh(); if ($p.MainWindowTitle -ceq $want) { break }; Start-Sleep -Milliseconds 100 }; $p.MainWindowTitle }
+Remove-ItemProperty $key Recent
+$dir = Join-Path $env:SystemDrive 'papyre-recent'
+$deep = "$dir\a folder with quite a long name\another one that is long too"
+New-Item -ItemType Directory -Force $deep | Out-Null
+$main = $file
+$files = @(1..11 | ForEach-Object { "$dir\r$_.txt" }) + "$deep\R&D notes.txt"
+foreach ($file in $files) {
+    [IO.File]::WriteAllText($file, (Split-Path $file -Leaf))
+    $p = Start-Process $exe "`"$file`"" -PassThru
+    WaitTitle $p "$file - Papyre" | Out-Null
+    Close $p
+}
+$p = Start-Process $exe -PassThru
+Check 'an empty window' (WaitTitle $p 'Untitled - Papyre') 'Untitled - Papyre'
+$h = $p.MainWindowHandle
+$menu = FileMenu $h
+Check 'ten recent files are kept' $menu.Count 10
+Check 'the newest is first, with a shortened path' $menu[0] "$env:SystemDrive\...\another one that is long too\R&&D notes.txt"
+Check 'the next one is whole' $menu[1] "$dir\r11.txt"
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]700, $zero) | Out-Null
+Check 'a recent file opens in an empty window' (WaitTitle $p "$($files[11]) - Papyre") "$($files[11]) - Papyre"
+FileMenu $h | Out-Null
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]701, $zero) | Out-Null
+Check 'and in place of a saved file' (WaitTitle $p "$dir\r11.txt - Papyre") "$dir\r11.txt - Papyre"
+Check 'it moves to the top' (FileMenu $h)[0] "$dir\r11.txt"
+$edit = [Win.Api]::FindWindowExW($h, $zero, 'Scintilla', $null)
+SendKeys 'unsaved '
+FileMenu $h | Out-Null
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]702, $zero) | Out-Null
+$other = $null
+foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; $other = Get-Process Papyre | Where-Object Id -ne $p.Id; if ($other -and $other.MainWindowTitle -like '*r10.txt*') { break } }
+Check 'with unsaved text, it opens in a new window' $other.MainWindowTitle "$dir\r10.txt - Papyre"
+Check 'and the unsaved text stays' (WaitTitle $p "*$dir\r11.txt - Papyre") "*$dir\r11.txt - Papyre"
+Close $other
+Remove-Item "$dir\r9.txt"
+$at = (FileMenu $h).IndexOf("$dir\r9.txt")
+[Win.Api]::PostMessageW($h, 0x111, [IntPtr](700 + $at), $zero) | Out-Null
+$box = $zero
+foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; $box = [Win.Api]::FindWindowExW($zero, $zero, '#32770', 'Papyre'); if ($box -ne $zero) { break } }
+if ($box -eq $zero) { throw 'FAILED: no message about the missing file' }
+[Win.Api]::PostMessageW($box, 0x10, $zero, $zero) | Out-Null
+Start-Sleep -Milliseconds 500
+Check 'a missing file leaves the list' (FileMenu $h).Contains("$dir\r9.txt") $false
+$p.Kill(); $p.WaitForExit()
+$file = $main
+Remove-Item $dir -Recurse
+
+# Font
+$p = Open
+$h = $p.MainWindowHandle
+$edit = [Win.Api]::FindWindowExW($h, $zero, 'Scintilla', $null)
+Check 'the font starts at 11 points' (Sci 2062 32) 1100      # SCI_STYLEGETSIZEFRACTIONAL
+[Win.Api]::PostMessageW($h, 0x111, [IntPtr]$CMD_FONT, $zero) | Out-Null
+$box = $zero
+foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; $box = [Win.Api]::FindWindowExW($zero, $zero, '#32770', 'Font'); if ($box -ne $zero) { break } }
+if ($box -eq $zero) { throw 'FAILED: no font dialog' }
+Start-Sleep -Milliseconds 500
+$fonts = [Win.Api]::GetDlgItem($box, 0x470); $size = [Win.Api]::GetDlgItem($box, 0x472)
+Check 'the dialog has fonts' ([Win.Api]::IsWindowVisible($fonts)) $true
+Check 'and sizes' ([Win.Api]::IsWindowVisible($size)) $true
+Check 'but no styles' ([Win.Api]::IsWindowVisible([Win.Api]::GetDlgItem($box, 0x471))) $false
+[Win.Api]::SendTextW($fonts, 0x14D, [IntPtr]-1, 'Courier New') | Out-Null                 # CB_SELECTSTRING
+[Win.Api]::SendMessageW($box, 0x111, [IntPtr]0x10470, $fonts) | Out-Null                  # CBN_SELCHANGE
+[Win.Api]::SendTextW($size, 0x0C, $zero, '16') | Out-Null                                 # WM_SETTEXT
+[Win.Api]::SendMessageW($box, 0x111, [IntPtr]0x50472, $size) | Out-Null                   # CBN_EDITCHANGE
+[Win.Api]::SendMessageW($box, 0x111, [IntPtr]1, $zero) | Out-Null                         # OK
+Start-Sleep -Milliseconds 500
+Check 'the chosen font is stored' (Get-ItemProperty $key).Font 'Courier New'
+Check 'the size is used at once' (Sci 2062 32) 1600
+Close $p
+$p = Open
+$edit = [Win.Api]::FindWindowExW($p.MainWindowHandle, $zero, 'Scintilla', $null)
+Check 'and after reopening' (Sci 2062 32) 1600
 Close $p
 
 Remove-Item $key -Recurse

@@ -27,6 +27,8 @@ BEGIN
     POPUP "F&ormat"
     BEGIN
         MENUITEM "&Word Wrap", CMD_WRAP
+        MENUITEM "&Font...", CMD_FONT
+        MENUITEM "Check &Spelling", CMD_SPELLING
     END
     POPUP "&View"
     BEGIN

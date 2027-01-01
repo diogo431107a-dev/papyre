@@ -20,7 +20,7 @@ command -v "$cxx" >/dev/null || cxx=$cross-g++
 ls scintilla/src/*.cxx scintilla/win32/*.cxx | grep -v ScintillaDLL |
     xargs -P "$(nproc)" -I{} sh -c '"$1" $2 -c "$3" -o "$4/obj/$(basename "$3" .cxx).o"' _ "$cxx" "$flags" {} "$out"
 $cross-windres res/app.rc -o "$out/obj/app.res.o"
-"$cxx" $flags -municode -mwindows -static -s -Wl,--gc-sections src/main.cpp "$out"/obj/*.o -o "$out/Papyre.exe" \
+"$cxx" $flags -municode -mwindows -static -s -Wl,--gc-sections src/main.cpp src/spell.cpp src/recent.cpp "$out"/obj/*.o -o "$out/Papyre.exe" \
     -lcomdlg32 -limm32 -lole32 -loleaut32 -luuid -lgdi32 -lshell32 -ladvapi32
 
 rm -rf "$out/$dir" "$out/$dir-windows-x64-gcc.zip"

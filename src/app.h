@@ -23,12 +23,19 @@
 #define CMD_COPY       203
 #define CMD_PASTE      204
 #define CMD_SELECTALL  205
+#define CMD_DELETE     206
 
 #define CMD_ZOOMIN     300
 #define CMD_ZOOMOUT    301
 #define CMD_ZOOMRESET  302
 
 #define CMD_WRAP       400
+#define CMD_SPELLING   401
+#define CMD_FONT       402
 
 #define CMD_KEYS       500
 #define CMD_ABOUT      501
+
+#define CMD_SUGGESTION 600   // and the few after it
+
+#define CMD_RECENT     700   // and the ten after it
