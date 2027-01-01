@@ -136,6 +136,43 @@ Check 'and is stored' (Get-ItemProperty $key).Spelling 0
 [Win.Api]::SendMessageW($p.MainWindowHandle, 0x111, [IntPtr]$CMD_SAVE, $zero) | Out-Null
 Close $p
 
+# Adding a word stays in the Windows dictionary, so only on GitHub's machines
+if ($env:GITHUB_ACTIONS) {
+    [IO.File]::WriteAllText($file, "Zorblat met Zorblat`r`n")
+    $p = Open
+    $h = $p.MainWindowHandle
+    $edit = [Win.Api]::FindWindowExW($h, $zero, 'Scintilla', $null)
+    [Win.Api]::PostMessageW($h, 0x111, [IntPtr]$CMD_SPELLING, $zero) | Out-Null
+    Check 'an unknown name is underlined' (WaitMarked 2) 1
+    Sci 2025 2 | Out-Null
+    [Win.Api]::PostMessageW($h, 0x7B, $edit, [IntPtr]-1) | Out-Null
+    $menu = $zero
+    foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; $menu = [Win.Api]::FindWindowExW($zero, $zero, '#32768', $null); if ($menu -ne $zero) { break } }
+    $items = [Win.Api]::SendMessageW($menu, 0x1E1, $zero, $zero)
+    foreach ($i in 0..6) {
+        [Win.Api]::PostMessageW($h, 0x100, [IntPtr]0x28, $zero) | Out-Null
+        Start-Sleep -Milliseconds 200
+        $s = New-Object Text.StringBuilder 100
+        [Win.Api]::GetMenuStringW($items, $i, $s, 100, 0x400) | Out-Null
+        if ($s.ToString() -eq 'Add to Dictionary') { break }
+    }
+    Check 'right-click offers the dictionary' $s.ToString() 'Add to Dictionary'
+    [Win.Api]::PostMessageW($h, 0x100, [IntPtr]0x0D, $zero) | Out-Null
+    foreach ($i in 1..30) { Start-Sleep -Milliseconds 100; if (-not (Marked 2)) { break } }
+    Check 'the added word loses its underline' (Marked 2) 0
+    Check 'everywhere on screen' (Marked 14) 0
+    Close $p
+    $p = Open
+    $edit = [Win.Api]::FindWindowExW($p.MainWindowHandle, $zero, 'Scintilla', $null)
+    Sci 2025 21 | Out-Null
+    SendKeys 'Zorblat wrng.'
+    Check 'after reopening, other mistakes are found' (WaitMarked 30) 1
+    Check 'and the added word is still known' (Marked 23) 0
+    [Win.Api]::SendMessageW($p.MainWindowHandle, 0x111, [IntPtr]$CMD_SPELLING, $zero) | Out-Null
+    [Win.Api]::SendMessageW($p.MainWindowHandle, 0x111, [IntPtr]$CMD_SAVE, $zero) | Out-Null
+    Close $p
+}
+
 # Recent files
 function FileMenu($h) {
     $m = [Win.Api]::GetSubMenu([Win.Api]::GetMenu($h), 0)

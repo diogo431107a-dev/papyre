@@ -49,7 +49,8 @@ enum { DONE, READY, MISSING };                  // wParam of WM_SPELL
 
 static SRWLOCK lock = SRWLOCK_INIT;
 static CONDITION_VARIABLE wake = CONDITION_VARIABLE_INIT, answered = CONDITION_VARIABLE_INIT;
-static Check *waiting;                          // guarded by lock, as are the next four
+static Check *waiting;                          // guarded by lock, as are the next five
+static std::vector<std::wstring> newWords;      // for the dictionary
 static std::wstring question;
 static std::vector<std::wstring> answer;
 static unsigned asked, replied;
@@ -155,7 +156,17 @@ static DWORD WINAPI checkerThread(void *) {
     if (!checker) return 1;                     // Windows frees the rest when Papyre closes
     for (;;) {
         AcquireSRWLockExclusive(&lock);
-        while (!waiting && asked == replied) SleepConditionVariableSRW(&wake, &lock, INFINITE, 0);
+        while (!waiting && asked == replied && newWords.empty()) SleepConditionVariableSRW(&wake, &lock, INFINITE, 0);
+        if (!newWords.empty()) {                // before the next check, which should know them
+            std::vector<std::wstring> words;
+            words.swap(newWords);
+            ReleaseSRWLockExclusive(&lock);
+            for (const std::wstring &word : words) {
+                checker->Add(word.c_str());
+                checker->Ignore(word.c_str());  // Windows takes a while to use the new word
+            }
+            continue;
+        }
         if (asked != replied) {                 // a menu is waiting for this one, so it goes first
             unsigned id = asked;
             std::wstring word = question;
@@ -243,7 +254,7 @@ static void underline(const Check *c) {
     std::vector<Mistake> wanted;
     for (const Mistake &m : c->mistakes) {
         Sci_Position s = now(c->start + m.start), e = s + m.length;
-        if (s < 0 || e > length || (caret >= s && caret <= e)) continue;   // still being typed
+        if (s < 0 || e > length || (caret > s && caret <= e)) continue;   // still being typed
         if (c->text.compare((size_t)m.start, (size_t)m.length, textAt(s, e))) continue;
         wanted.push_back({ s, m.length });
     }
@@ -404,6 +415,7 @@ void spellContextMenu(LPARAM l) {
         words = askSuggestions(wide(textAt(start, end)));
         for (size_t i = 0; i < words.size(); i++) AppendMenuW(m, MF_STRING, CMD_SUGGESTION + i, words[i].c_str());
         if (words.empty()) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"No suggestions");
+        AppendMenuW(m, MF_STRING, CMD_ADDWORD, L"Add to Dictionary");
         AppendMenuW(m, MF_SEPARATOR, 0, 0);
     }
     UINT selection = sci(SCI_GETSELECTIONEMPTY) ? MF_GRAYED : MF_ENABLED;
@@ -426,6 +438,11 @@ void spellContextMenu(LPARAM l) {
         sci(SCI_SETTARGETRANGE, start, end);
         sci(SCI_REPLACETARGET, s.size(), (sptr_t)s.data());
         sci(SCI_GOTOPOS, start + (Sci_Position)s.size());
+    } else if (id == CMD_ADDWORD) {
+        AcquireSRWLockExclusive(&lock);
+        newWords.push_back(wide(textAt(start, end)));
+        ReleaseSRWLockExclusive(&lock);
+        checkScreen();                          // wakes the thread, and takes the underlines off
     } else if (id) {
         command(id);
     }

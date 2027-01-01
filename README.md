@@ -37,7 +37,7 @@ Papyre reopens with the window size, position and maximized state it had when yo
 
 Format > Font sets the font and its size for every file. Papyre starts with Consolas 11 and remembers what you pick.
 
-Format > Check Spelling underlines misspelled English words with the spell checker built into Windows, so English has to be installed there. It checks the text on screen about half a second after you press Enter or type punctuation. Right-click an underlined word for corrections. While it's off, none of it is loaded.
+Format > Check Spelling underlines misspelled English words with the spell checker built into Windows, so English has to be installed there. It checks the text on screen about half a second after you press Enter or type punctuation. Right-click an underlined word for corrections, or to add it to your Windows dictionary, which other programs use too. While it's off, none of it is loaded.
 
 The File menu lists the last 10 files. Choosing one opens it in the same window, or in a new one if you have unsaved changes.
 

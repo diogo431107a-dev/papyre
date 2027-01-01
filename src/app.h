@@ -36,6 +36,7 @@
 #define CMD_KEYS       500
 #define CMD_ABOUT      501
 
+#define CMD_ADDWORD    590
 #define CMD_SUGGESTION 600   // and the few after it
 
 #define CMD_RECENT     700   // and the ten after it
