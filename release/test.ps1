@@ -127,11 +127,18 @@ SendKeys ' More, hel'
 Start-Sleep -Milliseconds 1500
 Check 'a half-typed word is not underlined' (Marked 33) 0
 Sci 2025 5 | Out-Null                                     # into "recieve"
-[Win.Api]::PostMessageW($h, 0x7B, $edit, [IntPtr]-1) | Out-Null
-$menu = $zero
-foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; $menu = [Win.Api]::FindWindowExW($zero, $zero, '#32768', $null); if ($menu -ne $zero) { break } }
-$first = New-Object Text.StringBuilder 100
-[Win.Api]::GetMenuStringW([Win.Api]::SendMessageW($menu, 0x1E1, $zero, $zero), 0, $first, 100, 0x400) | Out-Null
+# On a slow machine the menu opens before Windows has the suggestions, so it may take another try
+foreach ($try in 1..3) {
+    [Win.Api]::PostMessageW($h, 0x7B, $edit, [IntPtr]-1) | Out-Null
+    $menu = $zero
+    foreach ($i in 1..50) { Start-Sleep -Milliseconds 100; $menu = [Win.Api]::FindWindowExW($zero, $zero, '#32768', $null); if ($menu -ne $zero) { break } }
+    $first = New-Object Text.StringBuilder 100
+    [Win.Api]::GetMenuStringW([Win.Api]::SendMessageW($menu, 0x1E1, $zero, $zero), 0, $first, 100, 0x400) | Out-Null
+    if ($first.ToString() -ne 'No suggestions' -or $try -eq 3) { break }
+    Write-Host 'the suggestions took over a second, trying again'
+    [Win.Api]::PostMessageW($h, 0x100, [IntPtr]0x1B, $zero) | Out-Null     # Esc
+    Start-Sleep -Milliseconds 1000
+}
 Check 'right-click offers the correction' $first.ToString() 'receive'
 foreach ($k in 0x28, 0x0D) { [Win.Api]::PostMessageW($h, 0x100, [IntPtr]$k, $zero) | Out-Null; Start-Sleep -Milliseconds 300 }
 [Win.Api]::SendMessageW($h, 0x111, [IntPtr]$CMD_SAVE, $zero) | Out-Null
