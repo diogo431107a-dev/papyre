@@ -27,6 +27,8 @@ The menus show the common commands. Help > Keyboard Shortcuts lists the rest, su
 | F5 | Insert the date and time, as 2026-01-02 10:07 |
 | Shift+F5 | Insert the date |
 | Alt+Shift+F5 | Insert the time |
+| Alt+Shift+C | Comment the line, or the selected lines |
+| Ctrl+Shift+Alt+C | Uncomment them |
 | Ctrl+= | Zoom in |
 | Ctrl+- | Zoom out |
 | Ctrl+0 | Reset zoom |
@@ -41,6 +43,8 @@ Papyre reopens with the window size, position and maximized state it had when yo
 When you choose Papyre in Windows' "Open with", your files get a plain page as their icon. Papyre sets this as it closes, and never changes which program opens a file.
 
 Format > Syntax Highlighting colors Markdown, source code and data files such as JSON and YAML. The file's extension picks the language. It starts on, and plain `.txt` files never use it.
+
+Comment and Uncomment, in the Edit menu, use the marks of the file's language, such as `//` in C++ and `#` in Python. In Markdown they add or remove a quote mark, `>`. Each press adds or removes one level. They do nothing in plain text. A file that mixes languages gets the marks of its main one, so a script inside an HTML page gets `<!-- -->`.
 
 Format > Font sets the font and its size for every file. Papyre starts with Consolas 11 and remembers what you pick.
 
@@ -126,7 +130,7 @@ rc /nologo /fo build\app.res res\app.rc
 **5. Compile and link Papyre.**
 
 ```powershell
-cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include /Ilexilla\include /Ilexilla\lexlib src\main.cpp src\spell.cpp src\recent.cpp src\fileicon.cpp src\highlight.cpp src\languages.cpp src\markdown.cpp build\app.res scintilla\bin\libscintilla.lib lexilla\bin\lexilla.lib /Fo:build\ /Fe:build\Papyre.exe /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib advapi32.lib
+cl /nologo /O2 /GL /MT /EHsc /std:c++17 /utf-8 /DNDEBUG /Iscintilla\include /Ilexilla\include /Ilexilla\lexlib src\main.cpp src\spell.cpp src\recent.cpp src\fileicon.cpp src\highlight.cpp src\languages.cpp src\markdown.cpp src\comment.cpp build\app.res scintilla\bin\libscintilla.lib lexilla\bin\lexilla.lib /Fo:build\ /Fe:build\Papyre.exe /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib comdlg32.lib shell32.lib advapi32.lib
 ```
 
 | Flag | What it does |

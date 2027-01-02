@@ -28,6 +28,8 @@
 #define CMD_DATETIME   207
 #define CMD_DATE       208
 #define CMD_TIME       209
+#define CMD_COMMENT    210
+#define CMD_UNCOMMENT  211
 
 #define CMD_ZOOMIN     300
 #define CMD_ZOOMOUT    301

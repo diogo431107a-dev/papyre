@@ -2,7 +2,7 @@
 // Part of Papyre, free software under the GNU GPL, version 3 or later.
 
 #include <cstring>
-#include <initializer_list>
+#include <cwchar>
 #include "ILexer.h"
 #include "LexerModule.h"
 #include "SciLexer.h"
@@ -700,21 +700,25 @@ static const Language languages[] = {
     { " dockerfile .dockerfile ", &lmBash, shellPaint, dockerWords, "lexer.bash.styling.inside.string=1" },
 };
 
-const Language *languageOf(const char *name) {
-    const char *dot = strrchr(name, '.');
-    char want[2][32] = {};                      // the extension, then the whole name, between spaces
-    int i = 0;
-    for (const char *s : { dot, name }) {
-        size_t n = s ? strlen(s) : 0;
-        if (n && n < 30 && !strchr(s, ' ')) {
-            want[i][0] = ' ';
-            memcpy(want[i] + 1, s, n);
-            want[i][n + 1] = ' ';
-        }
-        i++;
+FileName::FileName(const wchar_t *path) {
+    const wchar_t *slash = wcsrchr(path, L'\\'), *name = slash ? slash + 1 : path;
+    const wchar_t *from[] = { wcsrchr(name, L'.'), name };
+    for (int i = 0; i < 2; i++) {
+        size_t n = from[i] ? wcslen(from[i]) : 0;
+        if (!n || n >= 30 || wcschr(from[i], L' ')) continue;
+        char *to = parts[i];
+        *to++ = ' ';
+        for (const wchar_t *c = from[i]; *c; c++) *to++ = *c >= L'A' && *c <= L'Z' ? (char)(*c | 32) : *c < 128 ? (char)*c : '?';
+        *to = ' ';
     }
-    for (const Language &l : languages)
-        for (const char *w : want)
-            if (w[0] && strstr(l.files, w)) return &l;
+}
+
+bool FileName::in(const char *files) const {
+    for (const char *part : parts) if (part[0] && strstr(files, part)) return true;
+    return false;
+}
+
+const Language *languageOf(const FileName &name) {
+    for (const Language &l : languages) if (name.in(l.files)) return &l;
     return nullptr;
 }

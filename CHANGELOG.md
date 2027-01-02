@@ -2,6 +2,11 @@
 
 What changed in each version of Papyre, newest first. Downloads are on the [releases page](https://github.com/diogo431107a-dev/papyre/releases).
 
+## Unreleased
+
+### Added
+- Alt+Shift+C comments the line or the selected lines, in the way of the file's language, and Ctrl+Shift+Alt+C uncomments them. In Markdown they add and remove a level of quoting. Both are in the Edit menu.
+
 ## [0.2.1](https://github.com/diogo431107a-dev/papyre/releases/tag/v0.2.1) - 2027-01-02
 
 ### Added

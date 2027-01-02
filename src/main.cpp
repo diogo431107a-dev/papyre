@@ -26,6 +26,7 @@
 #include "Scintilla.h"
 #include "app.h"
 #include "spell.h"
+#include "comment.h"
 #include "recent.h"
 #include "fileicon.h"
 #include "highlight.h"
@@ -454,6 +455,10 @@ void command(int id) {
     case CMD_DATETIME:   insertNow(true, true); break;
     case CMD_DATE:       insertNow(true, false); break;
     case CMD_TIME:       insertNow(false, true); break;
+    case CMD_COMMENT:
+    case CMD_UNCOMMENT:
+        if (comment(path, id == CMD_COMMENT) && spellOn) spellTimer();   // these lines lost their underlines
+        break;
     case CMD_ZOOMIN:     sci(SCI_ZOOMIN); break;
     case CMD_ZOOMOUT:    sci(SCI_ZOOMOUT); break;
     case CMD_ZOOMRESET:  sci(SCI_SETZOOM, 0); break;
@@ -477,6 +482,8 @@ static void updateMenu(HMENU m) {
     enable(CMD_CUT, selection);
     enable(CMD_COPY, selection);
     enable(CMD_PASTE, sci(SCI_CANPASTE));
+    enable(CMD_COMMENT, canComment(path));
+    enable(CMD_UNCOMMENT, canComment(path));
     CheckMenuItem(m, CMD_WRAP, sci(SCI_GETWRAPMODE) == SC_WRAP_NONE ? MF_UNCHECKED : MF_CHECKED);
     CheckMenuItem(m, CMD_SPELLING, spellOn ? MF_CHECKED : MF_UNCHECKED);
     CheckMenuItem(m, CMD_HIGHLIGHT, highlightOn() ? MF_CHECKED : MF_UNCHECKED);
@@ -509,6 +516,14 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 static bool types(wchar_t c, WPARAM key, bool shift) {
     SHORT k = VkKeyScanW(c);
     return k != -1 && LOBYTE(k) == key && HIBYTE(k) == (shift ? 1 : 0);
+}
+
+// AltGr counts as Ctrl+Alt. On some layouts AltGr+Shift+C is a character, which should be typed
+static bool altGrTypes(WPARAM key) {
+    BYTE keys[256];
+    wchar_t c[4];
+    return GetKeyState(VK_RMENU) < 0 && GetKeyState(VK_CONTROL) < 0 && GetKeyboardState(keys) &&
+           ToUnicode((UINT)key, 0, keys, c, 4, 4) && c[0] >= 32;
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
@@ -569,6 +584,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         // With Alt it still goes on to Windows, which would otherwise open the menu when Alt is released
         if (msg.message == WM_SYSKEYDOWN && msg.wParam == VK_F5 && GetKeyState(VK_SHIFT) < 0 && GetKeyState(VK_CONTROL) >= 0) command(CMD_TIME);
+        if ((msg.message == WM_SYSKEYDOWN || msg.message == WM_KEYDOWN) && msg.wParam == 'C' &&
+            GetKeyState(VK_MENU) < 0 && GetKeyState(VK_SHIFT) < 0 && !altGrTypes('C')) {
+            // Once per press, as each one adds or takes off a level
+            if (!(msg.lParam & (1 << 30))) command(GetKeyState(VK_CONTROL) < 0 ? CMD_UNCOMMENT : CMD_COMMENT);
+            DispatchMessageW(&msg);             // for the same reason, but without typing a character
+            continue;
+        }
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_F12) { command(CMD_ABOUT); continue; }
         // Stop Scintilla inserting control characters for unused Ctrl combos
         if (msg.message == WM_CHAR && msg.wParam < 32 && msg.wParam != 8 && msg.wParam != 9 && msg.wParam != 13 && msg.wParam != 27) continue;

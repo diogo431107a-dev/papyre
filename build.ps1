@@ -47,7 +47,7 @@ try {
     Run cl @(
         '/nologo', '/O2', '/GL', '/MT', '/EHsc', '/std:c++17', '/utf-8', '/DNDEBUG',
         '/Iscintilla\include', '/Ilexilla\include', '/Ilexilla\lexlib', 'src\main.cpp', 'src\spell.cpp', 'src\recent.cpp', 'src\fileicon.cpp',
-        'src\highlight.cpp', 'src\languages.cpp', 'src\markdown.cpp', 'build\app.res', 'scintilla\bin\libscintilla.lib', 'lexilla\bin\lexilla.lib',
+        'src\highlight.cpp', 'src\languages.cpp', 'src\markdown.cpp', 'src\comment.cpp', 'build\app.res', 'scintilla\bin\libscintilla.lib', 'lexilla\bin\lexilla.lib',
         '/Fo:build\', "/Fe:build\$name.exe",
         '/link', '/LTCG', '/OPT:REF', '/OPT:ICF', '/SUBSYSTEM:WINDOWS',
         'user32.lib', 'gdi32.lib', 'imm32.lib', 'ole32.lib', 'oleaut32.lib', 'comdlg32.lib', 'shell32.lib', 'advapi32.lib'

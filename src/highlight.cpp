@@ -69,14 +69,7 @@ static void apply() {
 }
 
 void highlightFile(const wchar_t *path) {
-    const wchar_t *slash = wcsrchr(path, L'\\'), *name = slash ? slash + 1 : path;
-    char lower[64];
-    size_t n = wcslen(name), skip = n < sizeof lower ? 0 : n - sizeof lower + 1;   // its extension is enough
-    for (size_t i = skip; i <= n; i++) {
-        wchar_t c = name[i];
-        lower[i - skip] = c >= L'A' && c <= L'Z' ? (char)(c | 32) : c < 128 ? (char)c : '?';
-    }
-    const Language *now = languageOf(lower);
+    const Language *now = languageOf(FileName(path));
     if (now == language) return;
     language = now;
     apply();

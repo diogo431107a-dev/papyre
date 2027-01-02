@@ -28,6 +28,9 @@ BEGIN
         MENUITEM "Insert &Date and Time\tF5", CMD_DATETIME
         MENUITEM "Insert Dat&e\tShift+F5", CMD_DATE
         MENUITEM "Insert Ti&me\tAlt+Shift+F5", CMD_TIME
+        MENUITEM SEPARATOR
+        MENUITEM "Comme&nt\tAlt+Shift+C", CMD_COMMENT
+        MENUITEM "Unc&omment\tCtrl+Shift+Alt+C", CMD_UNCOMMENT
     END
     POPUP "F&ormat"
     BEGIN

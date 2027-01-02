@@ -371,6 +371,94 @@ Sci 2175 | Out-Null                                                        # SCI
 Sci 2014 | Out-Null                                                        # SCI_SETSAVEPOINT, to close without a question
 Close $p
 
+# Commenting, with real key presses
+$dir = Join-Path $env:SystemDrive 'papyre-comments'
+New-Item -ItemType Directory -Force $dir | Out-Null
+Add-Type -Namespace Win -Name Layout -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadKeyboardLayoutW(string id, uint flags);
+[DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+'@
+function Front {
+    if ([Win.Keys]::GetForegroundWindow() -ne $h) {
+        Press 0x12
+        [Win.Keys]::SetForegroundWindow($h) | Out-Null
+    }
+    Start-Sleep -Milliseconds 500
+}
+function Text { $n = Sci 2006; -join $(for ($i = 0; $i -lt $n; $i++) { [char]((Sci 2007 $i) -band 255) }) }
+function Item($id) { [Win.Api]::SendMessageW($h, 0x117, $edits, [IntPtr]1) | Out-Null; [Win.Menu]::GetMenuState($edits, $id, 0) -band 3 }
+Add-Type -Namespace Win -Name Menu -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr m, int at);
+[DllImport("user32.dll")] public static extern uint GetMenuState(IntPtr m, uint id, uint flags);
+'@
+$add = 0x12, 0x10, 0x43                                                    # Alt+Shift+C
+$take = 0x11, 0x10, 0x12, 0x43                                             # Ctrl+Shift+Alt+C
+$said = "She said this`nShe said that`n"
+OpenAt 'a.md' $said
+Front
+Sci 2013 | Out-Null
+Press $add
+Check 'Alt+Shift+C quotes in Markdown' (Text) "> She said this`n> She said that`n"
+Press $add
+Check 'pressing again quotes the quote' (Text) "> > She said this`n> > She said that`n"
+Check 'the lines stay selected' "$(Sci 2143),$(Sci 2145)" "0,$(Sci 2006)"  # SCI_GETSELECTIONSTART, SCI_GETSELECTIONEND
+Press $take; Press $take
+Check 'Ctrl+Shift+Alt+C takes the marks off' (Text) $said
+Press $take
+Check 'and then does nothing' (Text) $said
+Sci 2176 | Out-Null                                                        # SCI_UNDO
+Check 'one undo takes back one press' (Text) "> She said this`n> She said that`n"
+$edits = [Win.Menu]::GetSubMenu([Win.Menu]::GetMenu($h), 1)
+Check 'the menu has Comment' (Item 210) 0
+Sci 2014 | Out-Null
+Close $p
+
+OpenAt 'b.cpp' "  if (x)`r`n`r`n    y();`r`n"
+Front
+Sci 2160 4 17 | Out-Null                                                   # SCI_SETSEL
+Press $add
+Check 'C++ lines are commented' (Text) "  // if (x)`r`n`r`n  //   y();`r`n"
+[Win.Api]::SendMessageW($h, 0x111, [IntPtr]211, $zero) | Out-Null          # CMD_UNCOMMENT
+Check 'and uncommented' (Text) "  if (x)`r`n`r`n    y();`r`n"
+Sci 2025 4 | Out-Null
+Press $add
+Press 0x41
+Check 'the caret stays in its place, and no menu opens' (Text) "  // ifa (x)`r`n`r`n    y();`r`n"
+Sci 2176 | Out-Null
+# Brazilian ABNT2 has nothing on AltGr+Shift+C. US-International has a cent sign there
+foreach ($layout in @('00010416', 'ABNT2'), @('00020409', 'US-International')) {
+    $want = [Win.Layout]::LoadKeyboardLayoutW($layout[0], 1)
+    [Win.Api]::PostMessageW($h, 0x50, $zero, $want) | Out-Null             # WM_INPUTLANGCHANGEREQUEST
+    Start-Sleep -Milliseconds 500
+    Check "$($layout[1]) is in use" ([Win.Layout]::GetKeyboardLayout([Win.Layout]::GetWindowThreadProcessId($h, $zero))) $want
+    Press $take
+    Check "$($layout[1]): Ctrl+Shift+Alt+C uncomments and types nothing" (Text) "  if (x)`r`n`r`n    y();`r`n"
+    Press $add
+    Check "$($layout[1]): Alt+Shift+C comments" (Text) "  // if (x)`r`n`r`n    y();`r`n"
+}
+[Win.Keys]::keybd_event(0x10, 0x2A, 0, [UIntPtr]::Zero)
+[Win.Keys]::keybd_event(0xA5, 0x38, 1, [UIntPtr]::Zero)
+[Win.Keys]::keybd_event(0x43, 0x2E, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 100
+[Win.Keys]::keybd_event(0x43, 0x2E, 2, [UIntPtr]::Zero)
+[Win.Keys]::keybd_event(0xA5, 0x38, 3, [UIntPtr]::Zero)
+[Win.Keys]::keybd_event(0x10, 0x2A, 2, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 300
+Check 'US-International: AltGr+Shift+C still types a cent sign' (Text) "  // if$([char]0xC2)$([char]0xA2) (x)`r`n`r`n    y();`r`n"
+Sci 2014 | Out-Null
+Close $p
+
+OpenAt 'c.txt' $said
+Front
+Press $add
+Check 'plain text is left alone' (Text) $said
+$edits = [Win.Menu]::GetSubMenu([Win.Menu]::GetMenu($h), 1)
+Check 'and Comment is greyed out' (Item 210) 1
+Close $p
+Remove-Item $dir -Recurse
+
 # Font
 $p = Open
 $h = $p.MainWindowHandle
