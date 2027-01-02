@@ -6,7 +6,7 @@
 
 #define APP_NAME "Papyre"
 #define APP_EXE  "Papyre.exe"
-#define APP_VERSION "0.2.1"
+#define APP_VERSION "0.3.0"
 #define APP_COPYRIGHT "Copyright (C) 2026 Diro <diro@gansoazul.com.br>"
 
 #define ID_APP         1     // the lowest icon is the one Windows shows for the program
