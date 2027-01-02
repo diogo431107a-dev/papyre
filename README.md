@@ -82,6 +82,8 @@ Defender then stops scanning everything in that folder, so whether to do it is y
 
 When `APP_VERSION` in `src/app.h` changes on the main branch, GitHub builds, tests, tags and publishes that version. The steps are in [release.yml](.github/workflows/release.yml).
 
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+
 ### With GCC
 
 `build-gcc.sh` makes a zip for Windows on Linux, with the MinGW-w64 cross-compiler. On Ubuntu or Debian: `sudo apt install g++-mingw-w64-x86-64 zip`.
