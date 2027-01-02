@@ -1,4 +1,4 @@
-Papyre 0.2.0, for 64-bit Windows
+Papyre 0.2.1, for 64-bit Windows
 PAPYRE's A Plain, Yet Rapid Editor
 
 Run Papyre.exe. There is nothing to install. F1 lists the shortcuts.
@@ -14,7 +14,7 @@ HKEY_CURRENT_USER\Software\Papyre. If you choose Papyre in Windows'
 Check Spelling, Syntax Highlighting and Font are in the Format menu.
 
 Source code: https://github.com/diogo431107a-dev/papyre
-(this version is tagged v0.2.0)
+(this version is tagged v0.2.1)
 
 Copyright (C) 2026 Diro <diro@gansoazul.com.br>
 Free software under the GNU General Public License, version 3 or later,
