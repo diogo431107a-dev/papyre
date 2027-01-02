@@ -25,6 +25,9 @@
 #define CMD_PASTE      204
 #define CMD_SELECTALL  205
 #define CMD_DELETE     206
+#define CMD_DATETIME   207
+#define CMD_DATE       208
+#define CMD_TIME       209
 
 #define CMD_ZOOMIN     300
 #define CMD_ZOOMOUT    301

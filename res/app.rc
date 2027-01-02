@@ -24,6 +24,10 @@ BEGIN
         MENUITEM "&Copy\tCtrl+C", CMD_COPY
         MENUITEM "&Paste\tCtrl+V", CMD_PASTE
         MENUITEM "Select &All\tCtrl+A", CMD_SELECTALL
+        MENUITEM SEPARATOR
+        MENUITEM "Insert &Date and Time\tF5", CMD_DATETIME
+        MENUITEM "Insert Dat&e\tShift+F5", CMD_DATE
+        MENUITEM "Insert Ti&me\tAlt+Shift+F5", CMD_TIME
     END
     POPUP "F&ormat"
     BEGIN

@@ -24,6 +24,9 @@ The menus show the common commands. Help > Keyboard Shortcuts lists the rest, su
 | Ctrl+Shift+S | Save as |
 | Ctrl+Z | Undo, without limit |
 | Ctrl+Y | Redo |
+| F5 | Insert the date and time, as 2026-01-02 10:07 |
+| Shift+F5 | Insert the date |
+| Alt+Shift+F5 | Insert the time |
 | Ctrl+= | Zoom in |
 | Ctrl+- | Zoom out |
 | Ctrl+0 | Reset zoom |

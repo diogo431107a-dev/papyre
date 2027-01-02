@@ -315,6 +315,55 @@ Check 'a new file is plain' (Sci 4002) 0
 Close $p
 Remove-Item $dir -Recurse
 
+# Date and time, with real key presses
+Add-Type -Namespace Win -Name Keys -MemberDefinition @'
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+'@
+function Press([byte[]]$keys) {
+    foreach ($k in $keys) { [Win.Keys]::keybd_event($k, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50 }
+    [array]::Reverse($keys)
+    foreach ($k in $keys) { [Win.Keys]::keybd_event($k, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 50 }
+    Start-Sleep -Milliseconds 300
+}
+function Typed([byte[]]$keys) {                                            # what the keys add to an empty window
+    Sci 2013 | Out-Null; Sci 2180 | Out-Null                               # SCI_SELECTALL, SCI_CLEAR
+    Press $keys
+    $n = Sci 2006                                                          # SCI_GETLENGTH
+    -join $(for ($i = 0; $i -lt $n; $i++) { [char](Sci 2007 $i) })         # SCI_GETCHARAT
+}
+function Now($format, $got) {                                              # a minute may pass in between
+    foreach ($t in (Get-Date), (Get-Date).AddMinutes(-1)) { $s = $t.ToString($format, [cultureinfo]::InvariantCulture); if ($got -ceq $s) { break } }
+    $s
+}
+$p = Start-Process $exe -PassThru
+WaitTitle $p 'Untitled - Papyre' | Out-Null
+$h = $p.MainWindowHandle
+$edit = [Win.Api]::FindWindowExW($h, $zero, 'Scintilla', $null)
+if ([Win.Keys]::GetForegroundWindow() -ne $h) {
+    Press 0x12                                                             # Alt lets this script change the window in front
+    [Win.Keys]::SetForegroundWindow($h) | Out-Null
+}
+Start-Sleep -Milliseconds 500
+Check 'Papyre is in front' ([Win.Keys]::GetForegroundWindow()) $h
+$got = Typed 0x74; Check 'F5 inserts the date and time' $got (Now 'yyyy-MM-dd HH:mm' $got)
+$got = Typed 0x10, 0x74; Check 'Shift+F5 inserts the date' $got (Now 'yyyy-MM-dd' $got)
+$got = Typed 0x12, 0x10, 0x74; Check 'Alt+Shift+F5 inserts the time' $got (Now 'HH:mm' $got)
+$got = Typed 0x41; Check 'and the menu does not open after it' $got 'a'
+Sci 2013 | Out-Null
+Press 0x10, 0x74
+Check 'the date replaces what was selected' (Sci 2006) 10
+Press 0x11, 0x5A
+Check 'and one undo takes it back' (Sci 2006) 1
+Sci 2013 | Out-Null; Sci 2180 | Out-Null
+foreach ($c in 207, 208, 209) { [Win.Api]::SendMessageW($h, 0x111, [IntPtr]$c, $zero) | Out-Null }
+Check 'the menu commands insert them too' (Sci 2006) 31
+Press 0x11, 0x5A
+Sci 2175 | Out-Null                                                        # SCI_EMPTYUNDOBUFFER
+Sci 2014 | Out-Null                                                        # SCI_SETSAVEPOINT, to close without a question
+Close $p
+
 # Font
 $p = Open
 $h = $p.MainWindowHandle

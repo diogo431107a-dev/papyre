@@ -22,6 +22,7 @@
 #include <shellapi.h>
 #include <algorithm>
 #include <cwchar>
+#include <string>
 #include "Scintilla.h"
 #include "app.h"
 #include "spell.h"
@@ -346,6 +347,16 @@ static void toggleWrap() {
     RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"WordWrap", REG_DWORD, &v, sizeof v);
 }
 
+// As 2026-01-02 10:07, whatever the format set in Windows, and in place of any selection
+static void insertNow(bool date, bool time) {
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char d[32] = "", h[32] = "";
+    if (date) snprintf(d, sizeof d, "%04d-%02d-%02d", t.wYear, t.wMonth, t.wDay);
+    if (time) snprintf(h, sizeof h, "%s%02d:%02d", date ? " " : "", t.wHour, t.wMinute);
+    sci(SCI_REPLACESEL, 0, (sptr_t)(std::string(d) + h).c_str());
+}
+
 static void showKeys() {
     MessageBoxW(hMain,
         L"Lines\n"
@@ -440,6 +451,9 @@ void command(int id) {
     case CMD_PASTE:      sci(SCI_PASTE); break;
     case CMD_SELECTALL:  sci(SCI_SELECTALL); break;
     case CMD_DELETE:     sci(SCI_CLEAR); break;
+    case CMD_DATETIME:   insertNow(true, true); break;
+    case CMD_DATE:       insertNow(true, false); break;
+    case CMD_TIME:       insertNow(false, true); break;
     case CMD_ZOOMIN:     sci(SCI_ZOOMIN); break;
     case CMD_ZOOMOUT:    sci(SCI_ZOOMOUT); break;
     case CMD_ZOOMRESET:  sci(SCI_SETZOOM, 0); break;
@@ -549,6 +563,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             if (msg.wParam == '0' && !shift) { command(CMD_ZOOMRESET); continue; }
         }
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_F1) { command(CMD_KEYS); continue; }
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F5 && GetKeyState(VK_CONTROL) >= 0) {
+            command(GetKeyState(VK_SHIFT) < 0 ? CMD_DATE : CMD_DATETIME);
+            continue;
+        }
+        // With Alt it still goes on to Windows, which would otherwise open the menu when Alt is released
+        if (msg.message == WM_SYSKEYDOWN && msg.wParam == VK_F5 && GetKeyState(VK_SHIFT) < 0 && GetKeyState(VK_CONTROL) >= 0) command(CMD_TIME);
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_F12) { command(CMD_ABOUT); continue; }
         // Stop Scintilla inserting control characters for unused Ctrl combos
         if (msg.message == WM_CHAR && msg.wParam < 32 && msg.wParam != 8 && msg.wParam != 9 && msg.wParam != 13 && msg.wParam != 27) continue;
